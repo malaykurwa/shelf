@@ -1,0 +1,62 @@
+# Nook
+
+A calm, minimal Android launcher built around **folders**: organize your apps in bulk with taps instead of
+repeated long-presses and drags, keep the home screen for quick access, and stay out of the way.
+
+> Status: early (0.1.0). Developed and tested on a Pixel; see [docs/TESTING.md](docs/TESTING.md).
+
+## Highlights
+
+- **Home screen:** any number of pages, a dock, home folders, widgets (move by dragging, resize from the menu).
+- **App drawer:** your own order for apps and folders (drag to rearrange, or A-Z), folders inside the drawer, search at the top or bottom.
+- **Organize mode:** tap to tick apps, then tap a folder (or "+ New") to move them all in. Undo for every bulk change.
+- **Frosted long-press menu:** app name with icon buttons (info, remove, uninstall...), plus the app's own shortcuts.
+- **Per-folder order:** A-Z or manual, set on each folder.
+- **Light and dark:** follows Android automatically; accents come from your wallpaper.
+- **Frugal:** no network access, no analytics, no background services. Permissions: `QUERY_ALL_PACKAGES` (to list your apps) and `REQUEST_DELETE_PACKAGES` (the Uninstall button).
+
+The home screen and the drawer are deliberately separate: the drawer is where you *organize*, the home screen is for *quick access*.
+
+## Requirements
+
+Android 13 (API 33) or newer. Nook has no device-specific code, but it has only been tried on Pixel phones.
+For an app's own shortcuts (such as "New incognito tab") Nook must be your **default home app**: Settings > Apps > Default apps > Home app.
+
+## Build
+
+```
+./gradlew assembleDebug            # app/build/outputs/apk/debug/app-debug.apk
+./gradlew lintDebug testDebugUnitTest
+```
+
+Release builds are signed from environment variables, so no secret is ever committed:
+`NOOK_KEYSTORE`, `NOOK_KEYSTORE_PASSWORD`, `NOOK_KEY_ALIAS`, `NOOK_KEY_PASSWORD`, then `./gradlew assembleRelease`.
+
+No Gradle? `tools/build-apk.sh` builds a signed APK with just the Android build tools (see the header of the script).
+
+## Project layout
+
+```
+app/src/main/java/dev/malay/nook/
+  LauncherActivity   the home screen; owns drag and drop, menus, settings
+  Store, Item        the layout model, persistence, undo snapshots (plain Java, unit-tested)
+  AppDrawer          drawer, search, Organize mode
+  FolderPopup        the folder card
+  GlassMenu          the frosted long-press menu
+  Apps               installed apps, icons, app shortcuts
+  PagedView, CellLayout, IconView, PageDots, SwipeUpLayout   small custom views
+  Th                 light/dark colour tokens
+app/src/test/        layout-model checks (JUnit wrapper + StoreChecks)
+docs/TESTING.md      manual test checklist and definition of done
+tools/               no-Gradle build and test scripts
+```
+
+## Conventions
+
+- Plain Java 8 syntax, framework APIs only (no AndroidX in the app). **No lambdas or method references** (see docs/TESTING.md).
+- All model rules live in `Store` and are covered by `StoreChecks`; views only draw and forward touches.
+- Same words everywhere in the UI: Add, Remove, Rename, Resize, Undo.
+
+## License
+
+Not yet chosen. Until a license file is added, all rights are reserved.
