@@ -112,7 +112,7 @@ Pass = the **Expected** column happens and nothing crashes (no `AndroidRuntime` 
 | O3 | Tap a folder in the tray | The 3 apps leave the list, "N left" drops by 3, snackbar "3 apps → Name · UNDO" |
 | O4 | Tap **UNDO** within 7 s | Everything is back exactly as before |
 | O5 | Tick two apps, tap **+ New**, type a name, Create | A named folder appears in the tray and (after Done) first in the normal drawer |
-| O6 | **+ New** with nothing ticked | Toast "Tick some apps first" |
+| O6 | **+ New** with nothing ticked | Toast "Select some apps first" |
 | O7 | Tick an app, scroll, tick another, search a word, clear it | All ticks survive scrolling and searching |
 | O9 | Search "bank" then **Select all** | Only the matching apps are ticked; the chip now says **Clear** |
 | O10 | Tap **Color** | Similar-coloured icons sit together (blues, greens...), greys last. **Newest** puts the latest installs first. The choice is remembered after closing the drawer |

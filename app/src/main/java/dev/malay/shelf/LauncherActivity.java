@@ -787,7 +787,7 @@ public class LauncherActivity extends Activity {
 
     void drawerTakeOutSelected() {
         if (drawer.tickedCount() == 0) {
-            Toast.makeText(this, "Tick apps in the folder first", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Select apps in the folder first", Toast.LENGTH_SHORT).show();
             return;
         }
         drawer.takeOutSelected();
@@ -796,7 +796,7 @@ public class LauncherActivity extends Activity {
     /** Glass menu next to the "Move to..." button: every other drawer folder, plus a new one. */
     void showMoveMenu(View anchor) {
         if (drawer.tickedCount() == 0) {
-            Toast.makeText(this, "Tick apps in the folder first", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Select apps in the folder first", Toast.LENGTH_SHORT).show();
             return;
         }
         ArrayList<String> labels = new ArrayList<>();

@@ -713,17 +713,19 @@ final class AppDrawer extends FrameLayout {
 
     private void promptNewFolder(final ArrayList<ComponentName> toMove) {
         if (toMove.isEmpty()) {
-            Toast.makeText(host, "Tick some apps first", Toast.LENGTH_SHORT).show();
+            Toast.makeText(host, "Select some apps first", Toast.LENGTH_SHORT).show();
             return;
         }
-        final EditText et = new EditText(host);
+        AlertDialog.Builder b = new AlertDialog.Builder(host, Th.dialog(host));
+        // Views inside the dialog take the dialog's theme, not the launcher's dark wallpaper theme.
+        final EditText et = new EditText(b.getContext());
         et.setSingleLine(true);
         et.setHint("Folder name");
         et.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
-        FrameLayout box = new FrameLayout(host);
+        FrameLayout box = new FrameLayout(b.getContext());
         box.setPadding(U.dp(host, 22), U.dp(host, 8), U.dp(host, 22), 0);
         box.addView(et);
-        AlertDialog d = new AlertDialog.Builder(host, Th.dialog(host))
+        AlertDialog d = b
                 .setTitle("New folder")
                 .setView(box)
                 .setNegativeButton("Cancel", null)
