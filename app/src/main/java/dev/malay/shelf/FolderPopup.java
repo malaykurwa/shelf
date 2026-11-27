@@ -158,6 +158,7 @@ final class FolderPopup extends FrameLayout {
         open = true;
         render();
         setVisibility(VISIBLE);
+        card.setTranslationY(0);
         card.requestFocus();
         positionCard(origin);
         setAlpha(0f);
@@ -198,6 +199,18 @@ final class FolderPopup extends FrameLayout {
         card.setLayoutParams(lp);
         card.setPivotX(clamp(origin.centerX() - left, 0, cardW));
         card.setPivotY(clamp(origin.centerY() - top, 0, estH));
+    }
+
+    /** Lifts the card just enough that the keyboard (renaming the folder) never covers it. */
+    void avoidIme(int imeBottom) {
+        if (!open || imeBottom == 0) {
+            card.setTranslationY(0);
+            return;
+        }
+        int edge = U.dp(host, 12);
+        int overlap = card.getBottom() - (getHeight() - imeBottom - edge);
+        int maxLift = card.getTop() - host.insetTop - edge;
+        card.setTranslationY(-clamp(overlap, 0, Math.max(0, maxLift)));
     }
 
     /** Re-read the folder from the model (after a rebind or reorder). */

@@ -286,6 +286,22 @@ public class StoreChecks {
         r3.drawerOrder.addAll(java.util.Arrays.asList("a:" + ca.flattenToString(), "a:" + cb.flattenToString(), "a:" + cc.flattenToString()));
         long rf = r3.createDrawerFolderNamed("N", java.util.Arrays.asList(cb));
         check(r3.drawerOrder.indexOf("f:" + rf) == 1, "in a free order a new folder takes the place of its first app");
+        // ---- folder names from app categories ----
+        int game = android.content.pm.ApplicationInfo.CATEGORY_GAME, social = android.content.pm.ApplicationInfo.CATEGORY_SOCIAL;
+        check(FolderNames.suggest(game, game).equals("Games"), "two games make a Games folder");
+        check(FolderNames.suggest(game, social).equals("Folder"), "mixed categories fall back to Folder");
+        check(FolderNames.suggest(android.content.pm.ApplicationInfo.CATEGORY_UNDEFINED,
+                android.content.pm.ApplicationInfo.CATEGORY_UNDEFINED).equals("Folder"), "uncategorised apps fall back to Folder");
+        Store n1 = new Store(null);
+        n1.namer = new Store.Namer() {
+            @Override public String name(ComponentName a, ComponentName b) { return a.getPackageName() + "+" + b.getPackageName(); }
+        };
+        Item na = app(n1, "x"), nb = app(n1, "y");
+        n1.place(na, Item.DESKTOP, 0, 1, 1, false, 5, 6, 5);
+        check(n1.place(nb, Item.DESKTOP, 0, 1, 1, true, 5, 6, 5) == Store.NEW_FOLDER
+                && n1.find(n1.lastFolderId).title.equals("pkg.y+pkg.x"), "home merge names the folder (dragged, target)");
+        long nd = n1.createDrawerFolder(new ComponentName("pkg.p", "M"), new ComponentName("pkg.q", "M"));
+        check(n1.find(nd).title.equals("pkg.p+pkg.q"), "drawer merge names the folder");
         System.out.println(fails == 0 ? "ALL PASSED" : fails + " FAILED");
         return fails;
     }

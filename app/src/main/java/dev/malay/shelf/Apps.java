@@ -27,8 +27,11 @@ final class Apps {
         final String label;
         final Bitmap icon;
         final long installed;
+        /** ApplicationInfo.CATEGORY_*, used to name new folders. */
+        final int category;
 
-        App(ComponentName cn, String label, Bitmap icon, long installed) {
+        App(ComponentName cn, String label, Bitmap icon, long installed, int category) {
+            this.category = category;
             this.cn = cn;
             this.label = label;
             this.icon = icon;
@@ -71,7 +74,7 @@ final class Apps {
                 installed = ctx.getPackageManager().getPackageInfo(cn.getPackageName(), 0).firstInstallTime;
             } catch (Exception ignored) {
             }
-            n.add(new App(cn, String.valueOf(i.getLabel()), b, installed));
+            n.add(new App(cn, String.valueOf(i.getLabel()), b, installed, i.getApplicationInfo().category));
         }
         Collections.sort(n, new Comparator<App>() {
             @Override public int compare(App a, App b) { return a.label.compareToIgnoreCase(b.label); }

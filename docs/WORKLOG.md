@@ -20,12 +20,9 @@ widgets (move by dragging, resize list), pages (add/remove from the long-press m
 settings (grid, icon size, search position), light/dark theme.
 
 ## Open items
-- Rename keyboard can cover a folder card anchored low (FolderPopup.positionCard ignores the IME).
-- Back uses `onBackPressed()`; migrate to `OnBackInvokedCallback` before targetSdk 36.
-- Light mode still uses the dark DeviceDefault theme for ripples and dialog chrome.
 - Dock drag reliability: defensive fixes were made, the original failure was never reproduced (ask what the first try did).
 - Widgets: drag handles for resizing were deferred (the size list stays).
-- Run the whole manual checklist on an emulator; fix lint warnings and tighten `abortOnError`.
+- Automate more of the manual checklist (drag and drop, widgets, pages) in `LauncherFlowsTest`; burn down `app/lint-baseline.xml`.
 - Choose a license.
 
 ## Parked ideas

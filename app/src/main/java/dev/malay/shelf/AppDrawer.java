@@ -275,7 +275,9 @@ final class AppDrawer extends FrameLayout {
 
             @Override
             public View getView(int i, View convert, ViewGroup parent) {
-                IconView v = convert instanceof IconView ? (IconView) convert : new IconView(host);
+                // A fresh cell per bind: a recycled GridView cell drops out of the accessibility tree once its
+                // app changes (search, Organize), so TalkBack and UI tests miss it. Cells are cheap to make.
+                IconView v = new IconView(host);
                 v.setOnSurface();
                 v.setIconSize(organizing ? U.dp(host, 52 * host.iconScale) : host.iconSize);
                 v.setCompact(organizing);

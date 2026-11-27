@@ -33,6 +33,13 @@ final class Store {
     /** Number of home pages the user has (empty pages are kept until they remove them). */
     int pages = 1;
 
+    /** Names a folder made from two apps. The launcher plugs in app categories; tests keep the default. */
+    interface Namer { String name(ComponentName a, ComponentName b); }
+
+    Namer namer = new Namer() {
+        @Override public String name(ComponentName a, ComponentName b) { return FolderNames.DEFAULT; }
+    };
+
     private final SharedPreferences sp;
 
     Store(SharedPreferences sp) {
@@ -295,7 +302,7 @@ final class Store {
 
     /** Makes a drawer folder holding the two apps; returns its id. */
     long createDrawerFolder(ComponentName a, ComponentName b) {
-        Item f = newFolder("Folder");
+        Item f = newFolder(namer.name(a, b));
         f.container = Item.DRAWER;
         f.x = drawerFolders().size(); // new folders go to the end; the user can move them
         items.add(f);
@@ -480,7 +487,7 @@ final class Store {
                 addToFolder(it, occ);
                 return PLACED;
             }
-            Item f = newFolder("Folder");
+            Item f = newFolder(namer.name(it.component(), occ.component()));
             f.container = occ.container;
             f.page = occ.page;
             f.x = occ.x;

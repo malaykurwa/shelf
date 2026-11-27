@@ -4,6 +4,24 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-27
+
+Renamed from Nook to Shelf (package `dev.malay.shelf`). It installs beside Nook rather than replacing it.
+
+### Added
+- New folders are named after the category both apps share (Games, Social, Photos...) when the apps declare one.
+- Automated UI tests (UiAutomator) for the core flows, run on Android 15 and 16 emulators.
+
+### Changed
+- Targets Android 16 (API 36). Back uses the predictive-back callback.
+- Light mode is light throughout: dialogs, text fields and ripples follow the system theme.
+- "Tick some apps first" now reads "Select some apps first".
+
+### Fixed
+- Folder name text was white on the light "New folder" dialog.
+- The keyboard covered a folder card opened low on the screen (e.g. in the dock) while renaming it.
+- Drawer icons were invisible to TalkBack, and some went missing after searching.
+
 ## [0.1.0] - 2026-11-27
 
 First tracked version.
@@ -14,7 +32,7 @@ First tracked version.
 - Frosted long-press menu with the app's own shortcuts.
 - Per-folder A-Z / manual order, grid and icon-size settings, light and dark themes.
 
-### Known issues
-- Back handling uses `onBackPressed()`; migrate to `OnBackInvokedCallback` before raising `targetSdk` to 36.
-- The rename keyboard can cover a folder card anchored low on the screen.
-- Light mode still uses the dark system theme for ripples and dialog chrome.
+### Known issues (fixed in 0.2.0)
+- Back handling used `onBackPressed()`.
+- The rename keyboard could cover a folder card anchored low on the screen.
+- Light mode used the dark system theme for ripples and dialog chrome.

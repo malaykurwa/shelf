@@ -209,6 +209,12 @@ public class LauncherActivity extends Activity {
         awm = AppWidgetManager.getInstance(this);
         widgetHost = new AppWidgetHost(this, 1024);
         store = new Store(getSharedPreferences("layout", MODE_PRIVATE));
+        store.namer = new Store.Namer() {
+            @Override public String name(ComponentName a, ComponentName b) {
+                Apps.App x = apps.get(a), y = apps.get(b);
+                return x == null || y == null ? FolderNames.DEFAULT : FolderNames.suggest(x.category, y.category);
+            }
+        };
         apps = new Apps(this);
         apps.reload();
         if (store.fresh) populateDefaults(); else pruneMissing();
@@ -575,7 +581,7 @@ public class LauncherActivity extends Activity {
                 insR = i.right;
                 insetTop = i.top;
                 insetBottom = i.bottom;
-                applyDrawerPadding(ins.getInsets(WindowInsets.Type.ime()).bottom);
+                applyIme(ins.getInsets(WindowInsets.Type.ime()).bottom);
                 FrameLayout.LayoutParams hp = (FrameLayout.LayoutParams) homePill.getLayoutParams();
                 hp.bottomMargin = i.bottom + U.dp(LauncherActivity.this, 28);
                 homePill.setLayoutParams(hp);
@@ -589,15 +595,16 @@ public class LauncherActivity extends Activity {
                 WindowInsetsAnimation.Callback.DISPATCH_MODE_CONTINUE_ON_SUBTREE) {
             @Override
             public WindowInsets onProgress(WindowInsets insets, List<WindowInsetsAnimation> running) {
-                applyDrawerPadding(insets.getInsets(WindowInsets.Type.ime()).bottom);
+                applyIme(insets.getInsets(WindowInsets.Type.ime()).bottom);
                 return insets;
             }
         });
     }
 
-    /** Drawer bottom padding = navigation bar or keyboard, whichever is taller. */
-    private void applyDrawerPadding(int imeBottom) {
+    /** Keyboard height changed: the drawer pads above it and an open folder card moves out of its way. */
+    private void applyIme(int imeBottom) {
         drawer.setPadding(insL, insetTop, insR, Math.max(insetBottom, imeBottom));
+        folderPopup.avoidIme(imeBottom);
     }
 
     private void setLightBars(boolean light) {
