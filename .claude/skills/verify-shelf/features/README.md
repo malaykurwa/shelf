@@ -21,6 +21,7 @@ Each file here is a recipe that proves one user-facing feature on the emulator w
 - [App drawer and search](./drawer-search.md): open, search, close with Back.
 - [Organize mode](./organize.md): select apps, make a named folder, undo.
 - [Folder card](./folder-card.md): open a folder, rename it with the keyboard up, A-Z order.
+- [Pull-down search](./spotlight.md): open, scopes, calculator, Recent, files and contacts permissions, close.
 - [Theme and settings](./theme-settings.md): light and dark mode, the Settings dialog.
 
 Not yet mapped: drag and drop on the home screen, widgets, adding and removing pages. `docs/TESTING.md` sections B, E and P cover them by hand.

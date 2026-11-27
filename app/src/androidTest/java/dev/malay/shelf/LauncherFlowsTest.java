@@ -145,7 +145,61 @@ public class LauncherFlowsTest {
         assertFalse("no crash report", d.hasObject(By.textStartsWith("Shelf crashed")));
     }
 
+    @Test
+    public void pullDownOpensSearchAndFindsChrome() {
+        openSearch();
+        find(By.text(SEARCH_HINT)).setText("chro");
+        assertNotNull("Chrome result", find(By.text("Chrome")));
+    }
+
+    @Test
+    public void settingsScopeFindsWifi() {
+        openSearch();
+        find(By.text("Settings")).click();
+        find(By.text(SEARCH_HINT)).setText("wifi");
+        assertNotNull("Wi-Fi settings result", find(By.text("Wi-Fi")));
+    }
+
+    @Test
+    public void searchCalculates() {
+        openSearch();
+        find(By.text(SEARCH_HINT)).setText("12*7+3");
+        assertNotNull("calculator row", find(By.text("= 87")));
+    }
+
+    @Test
+    public void backClosesSearchAndSwipeUpStillOpensDrawer() {
+        openSearch();
+        d.pressBack(); // the keyboard goes first
+        if (d.hasObject(By.text(SEARCH_HINT))) d.pressBack();
+        assertTrue("search closed", d.wait(Until.gone(By.text(SEARCH_HINT)), WAIT));
+        openDrawer();
+    }
+
+    @Test
+    public void contactsPillIsAbsentWhileTheSettingIsOff() {
+        Point p = new Point(d.getDisplayWidth() / 2, d.getDisplayHeight() / 2);
+        d.swipe(p.x, p.y, p.x, p.y, 200); // ~1 s hold on empty space
+        find(By.text("Settings")).click();
+        UiObject2 box = find(By.text("Search contacts"));
+        if (box.isChecked()) box.click();
+        find(By.text("Cancel")).click();
+        assertTrue("dialog closed", d.wait(Until.gone(By.text("Search contacts")), WAIT));
+        d.waitForIdle();
+        openSearch();
+        assertNotNull(find(By.text("Apps")));
+        assertFalse("no Contacts pill", d.hasObject(By.text("Contacts")));
+    }
+
     // ---- helpers ----
+
+    private static final String SEARCH_HINT = "Search apps, settings and files";
+
+    private void openSearch() {
+        int w = d.getDisplayWidth(), h = d.getDisplayHeight();
+        d.swipe(w / 2, h / 6, w / 2, h * 2 / 3, 20);
+        assertNotNull("search open", find(By.text(SEARCH_HINT)));
+    }
 
     private void openDrawer() {
         int w = d.getDisplayWidth(), h = d.getDisplayHeight();

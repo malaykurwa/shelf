@@ -38,6 +38,7 @@ When a step fails, open the log path that the FAIL line prints. Do not rerun the
 | `longpress --desc L`, `longpress --empty` | Hold for 1 s on an element, or on empty home space. |
 | `drag --desc A --to-desc B` | Drag and drop one element onto another. |
 | `drawer`, `home`, `back`, `key NAME`, `type TEXT` | Open the app drawer, press Home or Back, send a key, type text. |
+| `pulldown` | Swipe down on the home screen to open search. Fails unless the search field appeared. |
 | `expect [--gone] --desc L` | Exit 0 when the element appears (or disappears with `--gone`), else exit 1. |
 | `night yes`, `night no` | Switch dark mode. |
 | `shot NAME` | Save `NAME.png` and `NAME.ui.txt` (the element list) in the artifacts folder. |
