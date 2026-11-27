@@ -47,6 +47,8 @@ android {
         baseline = file("lint-baseline.xml")
         abortOnError = true
         warningsAsErrors = true
+        // "Is something newer out?" checks change with time and machine; Dependabot tracks versions.
+        disable += setOf("OldTargetApi", "AndroidGradlePluginVersion", "GradleDependency", "NewerVersionAvailable")
         checkReleaseBuilds = true
         htmlReport = true
     }

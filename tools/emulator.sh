@@ -12,6 +12,9 @@ if [ -z "$(adb devices | sed 1d | rg -w device || true)" ]; then
   until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done
 fi
 
+# The emulator treats mouse clicks as a stylus, so Gboard shows a handwriting pad. Use the keyboard.
+adb shell settings put secure stylus_handwriting_enabled 0
+
 ./gradlew --console=plain -q installDebug
 adb shell cmd package set-home-activity dev.malay.shelf/.LauncherActivity >/dev/null
 adb logcat -c
