@@ -3,7 +3,7 @@
 A calm, minimal Android launcher built around **folders**: organize your apps in bulk with taps instead of
 repeated long-presses and drags, keep the home screen for quick access, and stay out of the way.
 
-> Status: early (0.1.0). Developed and tested on a Pixel; see [docs/TESTING.md](docs/TESTING.md).
+> Status: early (0.2.0). Developed and tested on a Pixel; see [docs/TESTING.md](docs/TESTING.md).
 
 ## Highlights
 
@@ -34,7 +34,7 @@ Releases: bump `versionCode`/`versionName`, add a CHANGELOG section, then `tools
 Release builds are signed from environment variables, so no secret is ever committed:
 `SHELF_KEYSTORE`, `SHELF_KEYSTORE_PASSWORD`, `SHELF_KEY_ALIAS`, `SHELF_KEY_PASSWORD`, then `./gradlew assembleRelease`.
 
-Run it on an emulator: `tools/emulator.sh` (boots the `shelf-api35` AVD, installs, sets Shelf as home, streams crashes).
+Run it on an emulator: `.claude/skills/verify-shelf/scripts/control-shelf launch` (boots the `shelf-api36` AVD, installs, sets Shelf as home). `control-shelf check` runs every check. See `AGENTS.md`.
 
 ## Project layout
 
@@ -48,9 +48,12 @@ app/src/main/java/dev/malay/shelf/
   Apps               installed apps, icons, app shortcuts
   PagedView, CellLayout, IconView, PageDots, SwipeUpLayout   small custom views
   Th                 light/dark colour tokens
+  FolderNames        names a new folder from the apps' shared category
 app/src/test/        layout-model checks (JUnit wrapper + StoreChecks)
+app/src/androidTest/ UI flow tests (UiAutomator) run on an emulator
+.claude/skills/verify-shelf/   agent verification skill: control-shelf script, feature recipes
 docs/TESTING.md      manual test checklist and definition of done
-tools/               no-Gradle build and test scripts
+tools/release.sh     signed GitHub release
 ```
 
 ## Conventions

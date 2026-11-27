@@ -1,0 +1,260 @@
+#!/usr/bin/env bash
+# Drive and verify Shelf on an Android emulator. Every command prints a few short lines; full logs go to files.
+# Usage: control-shelf <command> [args]. Run `control-shelf help` for the list.
+set -euo pipefail
+
+HERE=$(cd "$(dirname "$0")" && pwd)
+ROOT=$(git -C "$HERE" rev-parse --show-toplevel)
+SDK=${ANDROID_HOME:-$HOME/Library/Android/sdk}
+export PATH="$SDK/platform-tools:$SDK/emulator:$PATH"
+if [ -z "${JAVA_HOME:-}" ] && [ -d /opt/homebrew/opt/openjdk@21 ]; then
+  export JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home
+fi
+PKG=dev.malay.shelf
+HOME_ACTIVITY=$PKG/.LauncherActivity
+AVD=${AVD:-shelf-api36}
+STATE=$ROOT/build/verify
+ART=${SHELF_ARTIFACTS:-$STATE/artifacts}
+UITREE="python3 -I $HERE/uitree.py"
+TIMEOUT=${TIMEOUT:-8}
+mkdir -p "$STATE" "$ART"
+
+die() { echo "FAIL: $*" >&2; exit 1; }
+device() { adb devices | sed 1d | awk '$2 == "device" {print $1; exit}'; }
+need_device() { [ -n "$(device)" ] || die "no device; run: control-shelf launch"; }
+dump() { adb exec-out uiautomator dump /dev/tty 2>/dev/null; }
+screen_size() { adb shell wm size | awk -F'[ x]' '/Physical/ {print $3, $4}'; }
+
+# Locate an element by --desc/--text/--text-prefix, waiting up to $TIMEOUT s. Prints "x y".
+locate() {
+  local end=$((SECONDS + TIMEOUT)) xy
+  while :; do
+    if xy=$(dump | $UITREE find "$@"); then echo "$xy"; return 0; fi
+    [ $SECONDS -lt $end ] || return 1
+    sleep 0.5
+  done
+}
+
+cmd_doctor() {
+  local bad=0 dev
+  dev=$(device)
+  if [ -z "$dev" ]; then echo "device: none"; exit 1; fi
+  echo "device: $dev api=$(adb shell getprop ro.build.version.sdk | tr -d '\r')"
+  local ver
+  ver=$(adb shell dumpsys package $PKG | awk -F= '/versionName/ {print $2; exit}' | tr -d '\r')
+  if [ -n "$ver" ]; then echo "installed: $PKG $ver"; else echo "installed: no"; bad=1; fi
+  if adb shell run-as $PKG true 2>/dev/null; then echo "build: debug"; else echo "build: release (drive works; crash file unreadable)"; fi
+  local home
+  home=$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME | tail -1 | tr -d '\r')
+  if [ "$home" = "$HOME_ACTIVITY" ]; then echo "home: shelf"; else echo "home: $home (expected $HOME_ACTIVITY)"; bad=1; fi
+  echo "handwriting: $(adb shell settings get secure stylus_handwriting_enabled | tr -d '\r') (want 0)"
+  local fatal
+  fatal=$(adb logcat -d -s AndroidRuntime:E | grep -c FATAL || true)
+  echo "crashes since launch: $fatal"
+  [ "$fatal" = 0 ] || bad=1
+  if [ -f "$STATE/emulator.pid" ]; then echo "emulator started by control-shelf: pid $(cat "$STATE/emulator.pid")"; fi
+  exit $bad
+}
+
+cmd_launch() {
+  local build=1
+  [ "${1:-}" = "--no-build" ] && build=0
+  if [ -z "$(device)" ]; then
+    command -v emulator >/dev/null || die "emulator not found in $SDK"
+    nohup emulator -avd "$AVD" -no-snapshot-save -no-audio -no-boot-anim >"$STATE/emulator.log" 2>&1 &
+    echo $! >"$STATE/emulator.pid"
+    echo "booting $AVD (pid $!)"
+    adb wait-for-device
+    until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do sleep 2; done
+  fi
+  if [ $build = 1 ]; then
+    (cd "$ROOT" && ./gradlew --console=plain -q assembleDebug) >"$ART/build.log" 2>&1 || die "build failed: $ART/build.log"
+  fi
+  local apk=$ROOT/app/build/outputs/apk/debug/app-debug.apk
+  [ -f "$apk" ] || die "no debug APK; run without --no-build"
+  if ! adb install -r "$apk" >"$ART/install.log" 2>&1; then
+    if grep -q INSTALL_FAILED_UPDATE_INCOMPATIBLE "$ART/install.log"; then
+      echo "installed build has another signature (release?): uninstalling, layout resets"
+      adb uninstall $PKG >/dev/null
+      adb install "$apk" >"$ART/install.log" 2>&1 || die "install failed: $ART/install.log"
+    else
+      die "install failed: $ART/install.log"
+    fi
+  fi
+  # The emulator treats mouse input as a stylus, so Gboard would show a handwriting pad.
+  adb shell settings put secure stylus_handwriting_enabled 0
+  adb shell cmd package set-home-activity "$HOME_ACTIVITY" >/dev/null
+  adb logcat -c
+  adb shell input keyevent KEYCODE_HOME
+  local end=$((SECONDS + 15))
+  until adb shell dumpsys window | grep -q "mCurrentFocus.*$PKG"; do
+    [ $SECONDS -lt $end ] || die "Shelf did not come to the front"
+    sleep 0.5
+  done
+  echo "ready: Shelf is home on $(device)"
+}
+
+cmd_ui() { need_device; dump | $UITREE list; }
+
+cmd_tap() {
+  need_device
+  local xy
+  xy=$(locate "$@") || die "not found: $*"
+  adb shell input tap $xy
+}
+
+cmd_longpress() {
+  need_device
+  local xy
+  if [ "${1:-}" = "--empty" ]; then
+    read -r w h <<<"$(screen_size)"
+    xy="$((w / 2)) $((h / 2))"
+  else
+    xy=$(locate "$@") || die "not found: $*"
+  fi
+  read -r x y <<<"$xy"
+  adb shell input swipe "$x" "$y" "$x" "$y" 1000
+}
+
+cmd_drag() {
+  # control-shelf drag --desc Phone --to-desc Chrome
+  need_device
+  local from to
+  from=$(locate "$1" "$2") || die "not found: $1 $2"
+  to=$(locate "${3/--to-/--}" "$4") || die "not found: $3 $4"
+  adb shell input draganddrop $from $to 1500
+}
+
+cmd_type() { need_device; adb shell input text "${1// /%s}"; }
+cmd_key() { need_device; adb shell input keyevent "KEYCODE_$1"; }
+cmd_home() { need_device; adb shell input keyevent KEYCODE_HOME; }
+cmd_back() { need_device; adb shell input keyevent KEYCODE_BACK; }
+
+cmd_drawer() {
+  need_device
+  read -r w h <<<"$(screen_size)"
+  adb shell input swipe $((w / 2)) $((h * 2 / 3)) $((w / 2)) $((h / 6)) 20
+  locate --text "Search apps" >/dev/null || locate --desc "More options" >/dev/null || die "drawer did not open"
+}
+
+cmd_expect() {
+  # control-shelf expect --desc Chrome        (present)
+  # control-shelf expect --gone --desc Clock  (absent)
+  need_device
+  if [ "${1:-}" = "--gone" ]; then
+    shift
+    local end=$((SECONDS + TIMEOUT))
+    while dump | $UITREE find "$@" >/dev/null; do
+      [ $SECONDS -lt $end ] || die "still present: $*"
+      sleep 0.5
+    done
+    echo "ok: gone $*"
+  else
+    locate "$@" >/dev/null || die "not found: $*"
+    echo "ok: $*"
+  fi
+}
+
+cmd_night() { need_device; adb shell cmd uimode night "${1:?yes|no}" >/dev/null; sleep 1; echo "night: $1"; }
+
+cmd_shot() {
+  need_device
+  local name=${1:?name}
+  adb exec-out screencap -p >"$ART/$name.png"
+  dump | $UITREE list >"$ART/$name.ui.txt"
+  echo "$ART/$name.png"
+}
+
+cmd_crashes() {
+  need_device
+  local fatal report=""
+  fatal=$(adb logcat -d -s AndroidRuntime:E | grep -c FATAL || true)
+  report=$(adb shell run-as $PKG cat files/crash.txt 2>/dev/null || true)
+  if [ "$fatal" = 0 ] && [ -z "$report" ]; then echo "crashes: none"; return 0; fi
+  adb logcat -d -s AndroidRuntime:E >"$ART/crash-logcat.txt"
+  [ -n "$report" ] && printf '%s\n' "$report" >"$ART/crash-report.txt"
+  echo "crashes: $fatal fatal; logs in $ART/crash-*.txt"
+  grep -m3 -E 'Exception|Error' "$ART/crash-logcat.txt" "$ART/crash-report.txt" 2>/dev/null || true
+  return 1
+}
+
+# One check step: name, command. Prints PASS/FAIL with time; on failure, the log tail.
+step() {
+  local name=$1 start=$SECONDS log="$ART/check-$1.log"
+  shift
+  if "$@" >"$log" 2>&1; then
+    echo "PASS $name ($((SECONDS - start))s)"
+  else
+    echo "FAIL $name ($((SECONDS - start))s) log: $log"
+    grep -E 'FAILED|Error|error:|AssertionError|FAIL' "$log" | head -8 || tail -8 "$log"
+    return 1
+  fi
+}
+
+smoke() {
+  cmd_home && cmd_expect --desc Phone &&
+    cmd_drawer && cmd_tap --text "Search apps" && cmd_type chro &&
+    cmd_expect --desc Chrome && cmd_expect --gone --desc Clock &&
+    cmd_back && cmd_back && cmd_expect --gone --desc "More options" &&
+    cmd_shot smoke-home >/dev/null && cmd_crashes
+}
+
+cmd_check() {
+  # The whole gate. --fast skips the emulator UI suite (still builds, lints, unit-tests, smokes).
+  local fast=0 rc=0
+  [ "${1:-}" = "--fast" ] && fast=1
+  rm -f "$ART"/check-*.log
+  step gradle bash -c "cd '$ROOT' && ./gradlew --console=plain assembleDebug lintDebug testDebugUnitTest" || rc=1
+  step uitree-tests python3 -I -m unittest discover -s "$HERE" || rc=1
+  [ $rc = 0 ] || { echo "check: FAIL"; return 1; }
+  step launch cmd_launch --no-build || { echo "check: FAIL"; return 1; }
+  if [ $fast = 0 ]; then
+    step ui-tests bash -c "cd '$ROOT' && ./gradlew --console=plain connectedDebugAndroidTest" || rc=1
+    # connectedDebugAndroidTest uninstalls the app when it ends: put it back as home.
+    step relaunch cmd_launch --no-build || rc=1
+  fi
+  step smoke smoke || rc=1
+  if [ $rc = 0 ]; then echo "check: PASS (artifacts: $ART)"; else echo "check: FAIL (artifacts: $ART)"; fi
+  return $rc
+}
+
+cmd_cleanup() {
+  # Stops only an emulator this script booted. Artifacts stay in $ART.
+  if [ -f "$STATE/emulator.pid" ]; then
+    local pid
+    pid=$(cat "$STATE/emulator.pid")
+    if kill -0 "$pid" 2>/dev/null; then adb emu kill >/dev/null 2>&1 || kill "$pid"; echo "stopped emulator pid $pid"; fi
+    rm -f "$STATE/emulator.pid"
+  else
+    echo "no emulator started by control-shelf; nothing stopped"
+  fi
+  adb shell cmd uimode night no >/dev/null 2>&1 || true
+  echo "artifacts kept: $ART"
+}
+
+cmd_help() {
+  cat <<EOF
+control-shelf <command>
+  check [--fast]          the full gate: build, lint, unit tests, uitree tests, UI tests, smoke, crash scan
+  doctor                  is the device worth driving? (device, install, home, crashes)
+  launch [--no-build]     boot $AVD if no device, install debug, set Shelf as home
+  ui                      list visible labelled elements: "label @x,y"
+  tap|longpress --desc L | --text T | --text-prefix P   (longpress --empty: empty home space)
+  drag --desc A --to-desc B
+  drawer | home | back | key NAME | type TEXT
+  expect [--gone] --desc L | --text T
+  night yes|no            switch dark mode
+  shot NAME               screenshot + element list into \$ART
+  crashes                 fatal exceptions since launch (exit 1 if any)
+  cleanup                 stop an emulator this script booted; keep artifacts
+Artifacts: $ART
+EOF
+}
+
+cmd=${1:-help}
+shift || true
+case "$cmd" in
+  check | doctor | launch | ui | tap | longpress | drag | type | key | home | back | drawer | expect | night | shot | crashes | cleanup | help)
+    "cmd_$cmd" "$@" ;;
+  *) die "unknown command: $cmd (see control-shelf help)" ;;
+esac
