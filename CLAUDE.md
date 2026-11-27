@@ -1,6 +1,6 @@
 # Shelf: notes for Claude Code
 
-Shelf is a minimal Android launcher (package `dev.malay.shelf`, minSdk 33, targetSdk 35) built around folders.
+Shelf is a minimal Android launcher (package `dev.malay.shelf`, minSdk 33, targetSdk 36) built around folders.
 Read `README.md` first, then `docs/WORKLOG.md` (decisions, principles, open items) and `docs/TESTING.md` (manual checklist).
 
 ## Where things stand

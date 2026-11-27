@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build, install and launch Shelf as the home app on an emulator, then stream crashes.
-# Boots the AVD (default: shelf-api35, override with AVD=...) if no device is attached.
+# Boots the AVD (default: shelf-api36, override with AVD=...) if no device is attached.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 SDK=${ANDROID_HOME:-$HOME/Library/Android/sdk}
