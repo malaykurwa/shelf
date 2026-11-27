@@ -1,4 +1,4 @@
-package dev.malay.nook;
+package dev.malay.shelf;
 
 import android.content.ComponentName;
 import android.content.Context;
@@ -109,12 +109,12 @@ final class Apps {
 
     /**
      * Android app shortcuts (the "New incognito tab", "Compose" ... entries apps publish). Only
-     * returned once Nook is the default home app; otherwise the list is empty.
+     * returned once Shelf is the default home app; otherwise the list is empty.
      */
     /** Why the last shortcut query returned nothing, if it failed (shown to the user). */
     String lastShortcutError;
 
-    /** True when Nook is the default home app (the only app Android lets read shortcuts). */
+    /** True when Shelf is the default home app (the only app Android lets read shortcuts). */
     boolean isDefaultHome() {
         try {
             return la.hasShortcutHostPermission();

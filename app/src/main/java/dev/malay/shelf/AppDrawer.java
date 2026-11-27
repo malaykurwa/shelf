@@ -1,4 +1,4 @@
-package dev.malay.nook;
+package dev.malay.shelf;
 
 import android.app.AlertDialog;
 import android.content.ComponentName;

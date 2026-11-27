@@ -1,4 +1,4 @@
-package dev.malay.nook;
+package dev.malay.shelf;
 
 import android.app.Activity;
 import android.appwidget.AppWidgetHost;
@@ -160,7 +160,7 @@ public class LauncherActivity extends Activity {
         col.setBackgroundColor(Color.rgb(20, 20, 24));
         col.setPadding(U.dp(this, 16), U.dp(this, 48), U.dp(this, 16), U.dp(this, 24));
         TextView head = new TextView(this);
-        head.setText("Nook crashed. Screenshot this screen or tap Copy, and send it to Claude.");
+        head.setText("Shelf crashed. Screenshot this screen or tap Copy, and send it to Claude.");
         head.setTextColor(Color.WHITE);
         head.setTextSize(16);
         col.addView(head);
@@ -1298,7 +1298,7 @@ public class LauncherActivity extends Activity {
         return r;
     }
 
-    /** Ask Android to make Nook the default home app (needed to read app shortcuts). */
+    /** Ask Android to make Shelf the default home app (needed to read app shortcuts). */
     void requestDefaultHome() {
         try {
             android.app.role.RoleManager rm = (android.app.role.RoleManager) getSystemService(ROLE_SERVICE);

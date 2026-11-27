@@ -3,11 +3,11 @@ plugins {
 }
 
 android {
-    namespace = "dev.malay.nook"
+    namespace = "dev.malay.shelf"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "dev.malay.nook"
+        applicationId = "dev.malay.shelf"
         minSdk = 33
         targetSdk = 35
         versionCode = 1
@@ -15,15 +15,15 @@ android {
     }
 
     // Release signing comes from the environment, so no secret is ever committed:
-    //   NOOK_KEYSTORE, NOOK_KEYSTORE_PASSWORD, NOOK_KEY_ALIAS, NOOK_KEY_PASSWORD
-    val releaseKeystore: String? = System.getenv("NOOK_KEYSTORE")
+    //   SHELF_KEYSTORE, SHELF_KEYSTORE_PASSWORD, SHELF_KEY_ALIAS, SHELF_KEY_PASSWORD
+    val releaseKeystore: String? = System.getenv("SHELF_KEYSTORE")
     signingConfigs {
         if (releaseKeystore != null) {
             create("release") {
                 storeFile = file(releaseKeystore)
-                storePassword = System.getenv("NOOK_KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("NOOK_KEY_ALIAS")
-                keyPassword = System.getenv("NOOK_KEY_PASSWORD")
+                storePassword = System.getenv("SHELF_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("SHELF_KEY_ALIAS")
+                keyPassword = System.getenv("SHELF_KEY_PASSWORD")
             }
         }
     }

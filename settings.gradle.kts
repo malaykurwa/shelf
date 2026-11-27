@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "nook"
+rootProject.name = "shelf"
 include(":app")

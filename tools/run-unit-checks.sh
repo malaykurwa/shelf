@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 OUT=build/manual/test
 mkdir -p "$OUT/main" "$OUT/test"
 javac --release 8 -Xlint:-options -cp "$ANDROID_JAR" -d "$OUT/main" \
-  app/src/main/java/dev/malay/nook/{Item,Store}.java
+  app/src/main/java/dev/malay/shelf/{Item,Store}.java
 javac --release 8 -Xlint:-options -cp "$ANDROID_JAR:$OUT/main" -d "$OUT/test" \
-  app/src/test/java/dev/malay/nook/StoreChecks.java
-java -cp "$OUT/test:$OUT/main:$ANDROID_JAR" dev.malay.nook.StoreChecks
+  app/src/test/java/dev/malay/shelf/StoreChecks.java
+java -cp "$OUT/test:$OUT/main:$ANDROID_JAR" dev.malay.shelf.StoreChecks

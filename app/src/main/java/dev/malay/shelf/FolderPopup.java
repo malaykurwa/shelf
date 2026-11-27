@@ -1,4 +1,4 @@
-package dev.malay.nook;
+package dev.malay.shelf;
 
 import android.content.Context;
 import android.graphics.Color;

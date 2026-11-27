@@ -1,4 +1,4 @@
-# Nook
+# Shelf
 
 A calm, minimal Android launcher built around **folders**: organize your apps in bulk with taps instead of
 repeated long-presses and drags, keep the home screen for quick access, and stay out of the way.
@@ -19,8 +19,8 @@ The home screen and the drawer are deliberately separate: the drawer is where yo
 
 ## Requirements
 
-Android 13 (API 33) or newer. Nook has no device-specific code, but it has only been tried on Pixel phones.
-For an app's own shortcuts (such as "New incognito tab") Nook must be your **default home app**: Settings > Apps > Default apps > Home app.
+Android 13 (API 33) or newer. Shelf has no device-specific code, but it has only been tried on Pixel phones.
+For an app's own shortcuts (such as "New incognito tab") Shelf must be your **default home app**: Settings > Apps > Default apps > Home app.
 
 ## Build
 
@@ -30,14 +30,14 @@ For an app's own shortcuts (such as "New incognito tab") Nook must be your **def
 ```
 
 Release builds are signed from environment variables, so no secret is ever committed:
-`NOOK_KEYSTORE`, `NOOK_KEYSTORE_PASSWORD`, `NOOK_KEY_ALIAS`, `NOOK_KEY_PASSWORD`, then `./gradlew assembleRelease`.
+`SHELF_KEYSTORE`, `SHELF_KEYSTORE_PASSWORD`, `SHELF_KEY_ALIAS`, `SHELF_KEY_PASSWORD`, then `./gradlew assembleRelease`.
 
 No Gradle? `tools/build-apk.sh` builds a signed APK with just the Android build tools (see the header of the script).
 
 ## Project layout
 
 ```
-app/src/main/java/dev/malay/nook/
+app/src/main/java/dev/malay/shelf/
   LauncherActivity   the home screen; owns drag and drop, menus, settings
   Store, Item        the layout model, persistence, undo snapshots (plain Java, unit-tested)
   AppDrawer          drawer, search, Organize mode

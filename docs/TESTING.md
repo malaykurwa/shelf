@@ -1,6 +1,6 @@
-# Nook: test checklist
+# Shelf: test checklist
 
-Nook has two layers of checks.
+Shelf has two layers of checks.
 
 | Layer | How to run | Covers |
 |---|---|---|
@@ -11,12 +11,12 @@ Steps for an emulator:
 
 ```
 adb install -r app/build/outputs/apk/debug/app-debug.apk
-adb shell cmd package set-home-activity dev.malay.nook/.LauncherActivity
+adb shell cmd package set-home-activity dev.malay.shelf/.LauncherActivity
 adb shell input keyevent KEYCODE_HOME
 adb logcat -s AndroidRuntime:E        # keep open: any line here fails the run
 ```
 
-Preconditions for the checklist: fresh install (clear app data), Nook set as the default home app, at least six apps installed.
+Preconditions for the checklist: fresh install (clear app data), Shelf set as the default home app, at least six apps installed.
 Pass = the **Expected** column happens and nothing crashes (no `AndroidRuntime` errors, no crash screen).
 
 ## Newest changes (retest these first)
@@ -57,7 +57,7 @@ Pass = the **Expected** column happens and nothing crashes (no `AndroidRuntime` 
 | B5 | Drag an icon into the dock / drag one out of the dock | Moves both ways |
 | B6 | Press-and-hold an icon and release without moving | A frosted-glass menu appears **next to that icon** (below it, or above if there is no room): Remove / App info / Uninstall. Tapping outside closes it |
 | B6b | Hold Chrome / Gmail / Camera (any app that publishes shortcuts), release without moving | The menu starts with the app's own shortcuts (e.g. "New incognito tab", "Compose") with their icons, a thin divider, then Remove / App info / Uninstall |
-| B6f | Nook **not** the default home: hold any app | First row "Turn on app shortcuts…" (then a divider). Tapping it shows Android's "Set as default home app" prompt; accept it. Re-open the menu: the app's shortcuts are listed |
+| B6f | Shelf **not** the default home: hold any app | First row "Turn on app shortcuts…" (then a divider). Tapping it shows Android's "Set as default home app" prompt; accept it. Re-open the menu: the app's shortcuts are listed |
 | B6g | Default home, but an app's shortcut lookup fails | First row "Shortcuts unavailable (tap for details)"; tapping shows the error text |
 | B6c | Tap one of those shortcuts | That shortcut opens directly (e.g. an incognito tab); the drawer/folder closes |
 | B6d | Same in the drawer (D5) and inside a folder | Shortcuts appear there too. Apps without shortcuts just show the normal items |
@@ -165,7 +165,7 @@ Pass = the **Expected** column happens and nothing crashes (no `AndroidRuntime` 
 | # | Step | Expected |
 |---|---|---|
 | E1 | Long-press empty home space → Widgets | List of installed widgets with sizes |
-| E2 | Pick the Weather/Clock widget (first time) | Android asks to allow Nook to show it; after Allow the widget appears at its default size |
+| E2 | Pick the Weather/Clock widget (first time) | Android asks to allow Shelf to show it; after Allow the widget appears at its default size |
 | E3 | Pick a widget with a setup screen | Setup screen opens; after finishing, widget appears; Back from setup adds nothing |
 | E4 | Widget on a full page | Moves to the next page that has room (or a new page) |
 | E5 | Swipe pages with a widget on screen | Pages still scroll; widget stays live |

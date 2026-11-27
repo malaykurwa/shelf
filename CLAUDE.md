@@ -1,6 +1,6 @@
-# Nook: notes for Claude Code
+# Shelf: notes for Claude Code
 
-Nook is a minimal Android launcher (package `dev.malay.nook`, minSdk 33, targetSdk 35) built around folders.
+Shelf is a minimal Android launcher (package `dev.malay.shelf`, minSdk 33, targetSdk 35) built around folders.
 Read `README.md` first, then `docs/WORKLOG.md` (decisions, principles, open items) and `docs/TESTING.md` (manual checklist).
 
 ## Where things stand
@@ -18,7 +18,7 @@ Read `README.md` first, then `docs/WORKLOG.md` (decisions, principles, open item
 ## Do not
 - Commit signing keys (`*.keystore`, `*.jks`) or APKs. The owner's debug key is **not in this repo**: builds signed with a different key cannot update the app installed on the owner's phone.
 - Add permissions beyond `QUERY_ALL_PACKAGES` and `REQUEST_DELETE_PACKAGES` without asking.
-- Reintroduce the old app name, the old `com.*` package id, or the old icon.
+- Reintroduce the old names (Nook, `dev.malay.nook`), the older `com.*` package id, or the old icon.
 
 ## Useful commands
 ```

@@ -13,4 +13,4 @@ labels: bug
 
 **Device and Android version**
 
-**Nook version** (Settings > Apps > Nook)
+**Shelf version** (Settings > Apps > Shelf)
