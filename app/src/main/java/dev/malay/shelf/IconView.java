@@ -47,6 +47,7 @@ final class IconView extends View {
         text.setShadowLayer(U.dp(c, 3), 0, U.dp(c, 1), Color.argb(170, 0, 0, 0));
         iconSize = U.dp(c, 56);
         moveSlop = ViewConfiguration.get(c).getScaledTouchSlop() * 2.5f;
+        setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
     }
 
     @Override

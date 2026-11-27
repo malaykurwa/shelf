@@ -1,0 +1,172 @@
+package dev.malay.shelf;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+import android.graphics.Point;
+
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.test.uiautomator.By;
+import androidx.test.uiautomator.BySelector;
+import androidx.test.uiautomator.UiDevice;
+import androidx.test.uiautomator.UiObject2;
+import androidx.test.uiautomator.Until;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+import java.io.IOException;
+
+/**
+ * End-to-end flows from docs/TESTING.md, driven through the real launcher as the home app.
+ * Each test starts from Home and leaves the drawer closed; none depends on the exact layout.
+ */
+@RunWith(AndroidJUnit4.class)
+public class LauncherFlowsTest {
+    private static final String PKG = "dev.malay.shelf";
+    private static final long WAIT = 5000;
+
+    private UiDevice d;
+
+    @Before
+    public void goHome() throws IOException {
+        d = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
+        d.executeShellCommand("cmd package set-home-activity " + PKG + "/.LauncherActivity");
+        d.executeShellCommand("settings put secure stylus_handwriting_enabled 0");
+        d.pressHome();
+        assertTrue("launcher shows", d.wait(Until.hasObject(By.pkg(PKG).depth(0)), WAIT));
+        dismissCrashReport();
+    }
+
+    @After
+    public void leaveClean() throws IOException {
+        d.executeShellCommand("cmd uimode night no");
+        d.pressBack();
+        d.pressBack();
+        d.pressHome();
+    }
+
+    @Test
+    public void homeShowsDockApps() {
+        assertNotNull("Phone is in the dock", find(By.desc("Phone")));
+    }
+
+    @Test
+    public void swipeUpOpensDrawerAndBackClosesIt() {
+        openDrawer();
+        d.pressBack();
+        assertTrue("drawer closed", d.wait(Until.gone(By.text("Search apps")), WAIT));
+    }
+
+    @Test
+    public void searchFiltersTheDrawer() {
+        openDrawer();
+        find(By.text("Search apps")).setText("chro");
+        assertTrue("Chrome matches", d.wait(Until.hasObject(By.desc("Chrome")), WAIT));
+        assertFalse("Clock is filtered out", d.hasObject(By.desc("Clock")));
+    }
+
+    @Test
+    public void longPressAppShowsMenu() {
+        UiObject2 phone = find(By.desc("Phone"));
+        phone.click(900);
+        assertTrue("menu shows App info", d.wait(Until.hasObject(By.desc("App info").pkg(PKG)), WAIT)
+                || d.hasObject(By.text("App info")));
+        d.pressBack();
+    }
+
+    @Test
+    public void organizeCreatesNamedFolder() {
+        openDrawer();
+        find(By.desc("More options")).click();
+        find(By.text("Organize apps")).click();
+        assertNotNull("Done replaces the menu button", find(By.text("Done")));
+
+        organizeGridApp(0).click();
+        organizeGridApp(1).click();
+        find(By.textStartsWith("+")).click();
+
+        String name = "T" + (System.currentTimeMillis() % 100000);
+        UiObject2 field = find(By.clazz("android.widget.EditText").text("Folder name"));
+        field.setText(name);
+        find(By.text("Create")).click();
+
+        assertNotNull("new folder in the tray", find(By.desc(name)));
+        assertNotNull("undo offered", find(By.text("UNDO")));
+        find(By.text("UNDO")).click();
+        assertTrue("undo removes it", d.wait(Until.gone(By.desc(name)), WAIT));
+        find(By.text("Done")).click();
+    }
+
+    @Test
+    public void folderNameIsReadableInLightAndDark() throws IOException {
+        for (String mode : new String[]{"no", "yes"}) {
+            d.executeShellCommand("cmd uimode night " + mode);
+            d.waitForIdle();
+            d.pressHome();
+            openDrawer();
+            find(By.desc("More options")).click();
+            find(By.text("Organize apps")).click();
+            organizeGridApp(0).click();
+            find(By.textStartsWith("+")).click();
+            UiObject2 field = find(By.clazz("android.widget.EditText").text("Folder name"));
+            field.setText("Readable");
+            assertTrue("dialog shows the typed name (" + mode + ")",
+                    d.wait(Until.hasObject(By.text("Readable")), WAIT));
+            find(By.text("Cancel")).click();
+            d.pressBack(); // keyboard / selection prompt
+            d.pressBack();
+            d.pressBack();
+        }
+    }
+
+    @Test
+    public void settingsOpenFromEmptyHomeSpace() {
+        Point p = new Point(d.getDisplayWidth() / 2, d.getDisplayHeight() / 2);
+        d.swipe(p.x, p.y, p.x, p.y, 200); // ~1 s hold on empty space
+        find(By.text("Settings")).click();
+        assertNotNull("settings dialog", find(By.text("Apply")));
+        find(By.text("Cancel")).click();
+    }
+
+    @Test
+    public void darkModeSwitchKeepsLauncherAlive() throws IOException {
+        d.executeShellCommand("cmd uimode night yes");
+        assertTrue(d.wait(Until.hasObject(By.desc("Phone")), WAIT));
+        openDrawer();
+        d.pressBack();
+        d.executeShellCommand("cmd uimode night no");
+        assertTrue(d.wait(Until.hasObject(By.desc("Phone")), WAIT));
+        assertFalse("no crash report", d.hasObject(By.textStartsWith("Shelf crashed")));
+    }
+
+    // ---- helpers ----
+
+    private void openDrawer() {
+        int w = d.getDisplayWidth(), h = d.getDisplayHeight();
+        d.swipe(w / 2, h * 2 / 3, w / 2, h / 6, 20);
+        assertNotNull("drawer open", find(By.text("Search apps")));
+    }
+
+    /** The n-th app in the Organize grid (apps not yet in a folder), whatever the current layout is. */
+    private UiObject2 organizeGridApp(int n) {
+        UiObject2 grid = find(By.clazz("android.widget.GridView"));
+        assertTrue("at least " + (n + 1) + " unfiled apps", grid.getChildCount() > n);
+        return grid.getChildren().get(n);
+    }
+
+    private UiObject2 find(BySelector s) {
+        UiObject2 o = d.wait(Until.findObject(s), WAIT);
+        assertNotNull("not found: " + s, o);
+        return o;
+    }
+
+    private void dismissCrashReport() {
+        assertEquals("a previous crash report is showing", false, d.hasObject(By.textStartsWith("Shelf crashed")));
+    }
+}
