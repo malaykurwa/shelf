@@ -4,10 +4,10 @@ Shelf has two layers of checks.
 
 | Layer | How to run | Covers |
 |---|---|---|
-| Layout model (folders, pages, widgets, drawer order, undo, grid resize) | `./gradlew testDebugUnitTest`, or without Gradle: `ANDROID_JAR=<android-all jar> tools/run-unit-checks.sh` | Everything in `Store.java` |
+| Layout model (folders, pages, widgets, drawer order, undo, grid resize) | `./gradlew testDebugUnitTest` | Everything in `Store.java` |
 | Everything you can touch | The manual checklist below, ideally on an API 35 emulator **and** a real phone | Touch handling, drag and drop, menus, drawer, widgets, theme, keyboard |
 
-Steps for an emulator:
+Steps for an emulator (`tools/emulator.sh` does all of this, booting the `shelf-api35` AVD if needed):
 
 ```
 adb install -r app/build/outputs/apk/debug/app-debug.apk
@@ -184,19 +184,6 @@ Pass = the **Expected** column happens and nothing crashes (no `AndroidRuntime` 
 | F4 | Back button with nothing open | Stays on the launcher |
 | F5 | Long-press empty space → Wallpaper & style / Default home app settings | The system screens open |
 
-## Definition of Done
-
-A change is **done** only when all of the following are true, and the result is reported to the user with what was and was not checked:
-
-1. **Builds clean:** `./build.sh` finishes with no errors and `apksigner verify` passes.
-2. **Model tests pass:** `StoreTest` prints `ALL PASSED`, and any new placement/persistence rule has its own test.
-3. **No hidden build-tool traps:** the dex contains no `LambdaMetafactory`/invokedynamic (`strings classes.dex | grep -c LambdaMetafactory` is 0).
-4. **Emulator pass:** sections A–F above were run on an API 35 emulator **and** the changed feature was re-checked, with `adb logcat -s AndroidRuntime:E` empty throughout. If no emulator was available, the hand-off message must say "not run on an emulator or device" in plain words, and list which steps are therefore unverified.
-5. **Real-device pass:** the user's Pixel has run at least A1, the feature that changed, and one regression from each other section; the user's result is recorded.
-6. **No new crash path:** a crash must reach the on-screen crash report (not the system "keeps stopping" dialog).
-7. **Docs match behaviour:** the usage table in `README.md` and the steps in this file describe what the build actually does.
-8. **Delivered:** the APK is available to the user in a form they can install (Drive/GitHub release), with a version name that is newer than the one they have.
-
 Known limits (not defects): widgets cannot be dragged, only resized/removed from their menu; widget previews are text-only in the picker; no notification badges, themed icons or settings screen.
 
 ## Definition of done
@@ -205,7 +192,6 @@ A change is done only when all of these hold, and the hand-off says what was and
 
 1. `./gradlew assembleDebug lintDebug testDebugUnitTest` passes (CI does this on every push).
 2. Any new placement, ordering or persistence rule has a check in `StoreChecks`.
-3. The sources contain no lambdas or method references (`->`, `::`): the no-Gradle build tool (`dx`) mishandles them.
-4. The relevant checklist sections above were run on an emulator and on a real phone, with `AndroidRuntime` empty. If that was not possible, say so in plain words and list the steps that are unverified.
-5. A crash reaches the on-screen crash report, never the system "keeps stopping" dialog.
-6. README, this checklist and CHANGELOG describe what the build actually does.
+3. The relevant checklist sections above were run on an emulator and on a real phone, with `AndroidRuntime` empty. If that was not possible, say so in plain words and list the steps that are unverified.
+4. A crash reaches the on-screen crash report, never the system "keeps stopping" dialog.
+5. README, this checklist and CHANGELOG describe what the build actually does.

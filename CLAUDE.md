@@ -4,13 +4,11 @@ Shelf is a minimal Android launcher (package `dev.malay.shelf`, minSdk 33, targe
 Read `README.md` first, then `docs/WORKLOG.md` (decisions, principles, open items) and `docs/TESTING.md` (manual checklist).
 
 ## Where things stand
-- All code was written and compiled in a cloud container **without an Android SDK, emulator or device**. It was compiled with a hand-assembled toolchain (`tools/build-apk.sh`) and the layout model was tested on a plain JVM. The owner has been testing builds on a Pixel and reporting bugs.
-- **Never verified here:** the Gradle build (`./gradlew assembleDebug lintDebug testDebugUnitTest`), the Robolectric wrapper test, lint, and every UI behaviour on an emulator. **First job on a machine with the real SDK:** run the Gradle build, fix whatever breaks (versions in `gradle/libs.versions.toml`, `lint` is set to `abortOnError = false` for now), then run the checklist in `docs/TESTING.md` on an API 35 emulator with `adb logcat -s AndroidRuntime:E` open.
+- The Gradle build, lint and unit tests pass locally (JDK 21, SDK in `~/Library/Android/sdk`). Shelf runs as the home app on the `shelf-api35` emulator (Pixel 8, API 35) with no crashes on launch and drawer open. The full checklist in `docs/TESTING.md` has not been run yet.
 - The code needs the owner's verification for the newest changes: see the "Newest changes" table in `docs/TESTING.md`.
 
 ## Conventions
 - Plain Java, framework APIs only, no AndroidX in the app.
-- **No lambdas or method references.** This rule exists only because `tools/build-apk.sh` uses the old `dx` tool, which produced a build that crashed at class load. With the Gradle build (D8) lambdas are fine; drop the rule and the script together if you want.
 - All layout rules live in `Store.java` and are unit-tested in `StoreChecks.java`. Views only draw and forward touches. Add a check to `StoreChecks` for any new rule.
 - UI words are fixed: Add, Remove, Rename, Resize, Undo. Colours come from `Th.java` tokens (light/dark follows the system).
 - Product principles (see `docs/WORKLOG.md`): reduce cognitive load, one obvious way to do each thing, quality-of-life features only, no network or background work, home screen and drawer stay separate.
@@ -23,5 +21,5 @@ Read `README.md` first, then `docs/WORKLOG.md` (decisions, principles, open item
 ## Useful commands
 ```
 ./gradlew assembleDebug lintDebug testDebugUnitTest
-ANDROID_JAR=<android-all jar> tools/run-unit-checks.sh        # model checks without Gradle
+tools/emulator.sh                                           # build, install as home on the emulator, stream crashes
 ```

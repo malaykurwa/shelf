@@ -32,7 +32,7 @@ For an app's own shortcuts (such as "New incognito tab") Shelf must be your **de
 Release builds are signed from environment variables, so no secret is ever committed:
 `SHELF_KEYSTORE`, `SHELF_KEYSTORE_PASSWORD`, `SHELF_KEY_ALIAS`, `SHELF_KEY_PASSWORD`, then `./gradlew assembleRelease`.
 
-No Gradle? `tools/build-apk.sh` builds a signed APK with just the Android build tools (see the header of the script).
+Run it on an emulator: `tools/emulator.sh` (boots the `shelf-api35` AVD, installs, sets Shelf as home, streams crashes).
 
 ## Project layout
 
@@ -53,7 +53,7 @@ tools/               no-Gradle build and test scripts
 
 ## Conventions
 
-- Plain Java 8 syntax, framework APIs only (no AndroidX in the app). **No lambdas or method references** (see docs/TESTING.md).
+- Plain Java 17, framework APIs only (no AndroidX in the app).
 - All model rules live in `Store` and are covered by `StoreChecks`; views only draw and forward touches.
 - Same words everywhere in the UI: Add, Remove, Rename, Resize, Undo.
 

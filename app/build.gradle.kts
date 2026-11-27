@@ -42,9 +42,11 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    // Tighten abortOnError once the first CI run is clean.
+    // Existing warnings live in lint-baseline.xml; anything new fails the build.
     lint {
-        abortOnError = false
+        baseline = file("lint-baseline.xml")
+        abortOnError = true
+        warningsAsErrors = true
         checkReleaseBuilds = true
         htmlReport = true
     }
