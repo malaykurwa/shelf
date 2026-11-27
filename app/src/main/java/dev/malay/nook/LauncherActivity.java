@@ -407,16 +407,15 @@ public class LauncherActivity extends Activity {
         ArrayList<Runnable> acts = new ArrayList<>();
         labels.add("Organize apps");
         acts.add(new Runnable() { @Override public void run() { drawer.startOrganize(); } });
-        if (!store.drawerOrder.isEmpty()) {
-            labels.add("Sort A\u2013Z");
-            acts.add(new Runnable() {
-                @Override public void run() {
-                    store.clearDrawerOrder();
-                    store.save();
-                    rebind();
-                }
-            });
-        }
+        labels.add("Sort A\u2013Z");
+        acts.add(new Runnable() {
+            @Override public void run() {
+                store.sortDrawerAlphabetically(); // folders and apps, by name
+                store.save();
+                rebind();
+                Toast.makeText(LauncherActivity.this, "Sorted A\u2013Z", Toast.LENGTH_SHORT).show();
+            }
+        });
         labels.add("Settings");
         acts.add(new Runnable() { @Override public void run() { showSettings(); } });
         showMenu(screenRect(anchor), labels.toArray(new String[0]), acts.toArray(new Runnable[0]));

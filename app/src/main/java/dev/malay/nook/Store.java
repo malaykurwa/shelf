@@ -233,16 +233,15 @@ final class Store {
         drawerOrder.add(Math.min(i, drawerOrder.size()), key);
     }
 
-    /** Back to automatic order; folders keep the relative order they had in the free list. */
-    void clearDrawerOrder() {
+    /** "Sort A-Z": folders by name (first), apps by name; any free order is forgotten. */
+    void sortDrawerAlphabetically() {
         ArrayList<Item> fs = drawerFolders();
-        ArrayList<Item> ordered = new ArrayList<>();
-        for (String k : drawerOrder) {
-            if (!k.startsWith("f:")) continue;
-            for (Item f : fs) if (keyOf(f).equals(k)) ordered.add(f);
-        }
-        for (Item f : fs) if (!ordered.contains(f)) ordered.add(f);
-        renumberDrawerFolders(ordered);
+        Collections.sort(fs, new Comparator<Item>() {
+            @Override public int compare(Item a, Item b) {
+                return String.valueOf(a.title).compareToIgnoreCase(String.valueOf(b.title));
+            }
+        });
+        renumberDrawerFolders(fs);
         drawerOrder.clear();
     }
 

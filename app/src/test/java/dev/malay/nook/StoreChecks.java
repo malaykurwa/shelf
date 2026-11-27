@@ -231,8 +231,9 @@ public class StoreChecks {
         long dq1 = d3.createDrawerFolderNamed("One", java.util.Arrays.asList(ca));
         long dq2 = d3.createDrawerFolderNamed("Two", java.util.Arrays.asList(cb));
         d3.drawerOrder.addAll(java.util.Arrays.asList("f:" + dq2, "a:p", "f:" + dq1));
-        d3.clearDrawerOrder();
-        check(d3.drawerOrder.isEmpty() && d3.drawerFolders().get(0).id == dq2, "back to A-Z keeps the folders' manual order");
+        d3.sortDrawerAlphabetically();
+        check(d3.drawerOrder.isEmpty() && d3.drawerFolders().get(0).id == dq1 && d3.drawerFolders().get(1).id == dq2,
+                "Sort A-Z sorts the folders by name and forgets the free order");
         // ---- review fixes ----
         Store rv = new Store(null);
         rv.drawerOrder.addAll(java.util.Arrays.asList("a:x", "a:y", "a:z"));

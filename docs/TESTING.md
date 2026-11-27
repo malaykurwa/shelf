@@ -33,7 +33,7 @@ Pass = the **Expected** column happens and nothing crashes (no `AndroidRuntime` 
 | N8 | Organize: folder bar | **+ New** is pinned first; the folders scroll beside it; no selected strip at the bottom; header shows "3 selected ✕" (tap to clear) |
 | N9 | Organize: press Back with apps ticked | Keyboard closes first; then search clears; then toast "N selected. Press again to discard"; second Back leaves. **Done** behaves the same |
 | N10 | Drawer: drag a folder or an app and hover over another entry's left/right half | A thin accent line shows the insertion point; releasing puts it there; first time the toast says "Drawer order is now manual"; order survives restart |
-| N11 | Drawer ⋮ -> **Sort A-Z** (only visible once manual) | Back to automatic order |
+| N11 | Drawer ⋮ -> **Sort A-Z** (always listed) | Folders and apps are both sorted by name and the free order is forgotten; toast "Sorted A–Z"; dragging again switches back to manual |
 | N12 | Drop an app on the **middle** of a folder or app (it grows) | Still adds to the folder / makes a folder, no reordering |
 | N13 | Home: long-press a widget and drag it | Widget lifts, an outline shows where it will land (dim if blocked), page flips at the edge; releasing on free cells moves it; otherwise "No room there". Menu shows Resize / Remove |
 | N14 | Home: long-press an app -> **Add to dock** | Goes to the first free dock slot; "The dock is full" when none |
