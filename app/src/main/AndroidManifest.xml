@@ -7,6 +7,14 @@
         tools:ignore="QueryAllPackagesPermission" />
     <!-- Lets "Uninstall" in the drag bar open the system uninstall dialog. -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+    <!-- Lets search find photos, videos and music by name. Asked for only when the user
+         taps the Allow row in search's Files scope. Android 14's "Select photos" works without READ_MEDIA_VISUAL_USER_SELECTED: the
+         system grants the picked items for the session and search shows what is visible. -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <!-- Lets search find people. Asked for only when "Search contacts" is turned on in Settings. -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
 
     <application
         android:allowBackup="false"

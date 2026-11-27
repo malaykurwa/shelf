@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Shelf</string>
+    <string name="search_contacts">Search contacts</string>
 </resources>

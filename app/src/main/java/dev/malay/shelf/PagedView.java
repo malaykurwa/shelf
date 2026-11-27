@@ -12,17 +12,18 @@ import android.widget.Scroller;
 import java.util.List;
 
 /**
- * Horizontally paged container. Also reports a long press on empty space and an upward swipe
- * (used to open the app drawer).
+ * Horizontally paged container. Also reports a long press on empty space, an upward swipe (opens
+ * the app drawer) and a downward swipe (opens search).
  */
 final class PagedView extends ViewGroup {
     interface Listener {
         void onSwipeUp();
+        void onSwipeDown();
         void onLongPress(float x, float y);
         void onScroll(float pagePosition);
     }
 
-    private static final int REST = 0, SCROLL = 1, SWIPE = 2;
+    private static final int REST = 0, SCROLL = 1, SWIPE = 2; // SWIPE is vertical, either way
 
     Listener listener;
     private final Scroller scroller;
@@ -161,7 +162,7 @@ final class PagedView extends ViewGroup {
             lastX = e.getX();
             removeCallbacks(longPress);
             getParent().requestDisallowInterceptTouchEvent(true);
-        } else if (dy < -slop && Math.abs(dy) > Math.abs(dx)) {
+        } else if (Math.abs(dy) > slop && Math.abs(dy) > Math.abs(dx)) {
             state = SWIPE;
             removeCallbacks(longPress);
         }
@@ -219,8 +220,10 @@ final class PagedView extends ViewGroup {
                         target = Math.round(pos);
                     }
                     snapToPage(target);
-                } else if (state == SWIPE && downY - e.getY() > swipeDist && listener != null) {
-                    listener.onSwipeUp();
+                } else if (state == SWIPE && listener != null) {
+                    float dy = e.getY() - downY;
+                    if (dy < -swipeDist) listener.onSwipeUp();
+                    else if (dy > swipeDist) listener.onSwipeDown();
                 }
                 state = REST;
                 releaseTracker();

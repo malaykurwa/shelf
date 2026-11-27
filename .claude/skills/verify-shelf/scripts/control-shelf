@@ -137,6 +137,18 @@ cmd_drawer() {
   locate --text "Search apps" >/dev/null || locate --desc "More options" >/dev/null || die "drawer did not open"
 }
 
+cmd_pulldown() {
+  # Swipes again once: a swipe right after Home lands during the launcher's return animation.
+  need_device
+  read -r w h <<<"$(screen_size)"
+  local try
+  for try in 1 2; do
+    adb shell input swipe $((w / 2)) $((h / 6)) $((w / 2)) $((h * 2 / 3)) 20
+    TIMEOUT=4 locate --text "Search apps, settings and files" >/dev/null && return 0
+  done
+  die "search did not open"
+}
+
 cmd_expect() {
   # control-shelf expect --desc Chrome        (present)
   # control-shelf expect --gone --desc Clock  (absent)
@@ -241,7 +253,7 @@ control-shelf <command>
   ui                      list visible labelled elements: "label @x,y"
   tap|longpress --desc L | --text T | --text-prefix P   (longpress --empty: empty home space)
   drag --desc A --to-desc B
-  drawer | home | back | key NAME | type TEXT
+  drawer | pulldown | home | back | key NAME | type TEXT
   expect [--gone] --desc L | --text T
   night yes|no            switch dark mode
   shot NAME               screenshot + element list into \$ART
@@ -254,7 +266,7 @@ EOF
 cmd=${1:-help}
 shift || true
 case "$cmd" in
-  check | doctor | launch | ui | tap | longpress | drag | type | key | home | back | drawer | expect | night | shot | crashes | cleanup | help)
+  check | doctor | launch | ui | tap | longpress | drag | type | key | home | back | drawer | pulldown | expect | night | shot | crashes | cleanup | help)
     "cmd_$cmd" "$@" ;;
   *) die "unknown command: $cmd (see control-shelf help)" ;;
 esac

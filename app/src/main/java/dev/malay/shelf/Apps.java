@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.LauncherActivityInfo;
 import android.content.pm.LauncherApps;
+import android.content.pm.ShortcutInfo;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Rect;
@@ -110,10 +111,6 @@ final class Apps {
         }
     }
 
-    /**
-     * Android app shortcuts (the "New incognito tab", "Compose" ... entries apps publish). Only
-     * returned once Shelf is the default home app; otherwise the list is empty.
-     */
     /** Why the last shortcut query returned nothing, if it failed (shown to the user). */
     String lastShortcutError;
 
@@ -126,39 +123,50 @@ final class Apps {
         }
     }
 
-    ArrayList<android.content.pm.ShortcutInfo> shortcuts(ComponentName cn) {
-        ArrayList<android.content.pm.ShortcutInfo> out = new ArrayList<>();
+    private static final int SHORTCUT_FLAGS =
+            LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC | LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST;
+
+    /**
+     * Android app shortcuts (the "New incognito tab", "Compose" ... entries apps publish). Only
+     * returned once Shelf is the default home app; otherwise the list is empty.
+     */
+    ArrayList<ShortcutInfo> shortcuts(ComponentName cn) {
         lastShortcutError = null;
         try {
-            if (!la.hasShortcutHostPermission()) return out;
-            int flags = LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC | LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST;
-            LauncherApps.ShortcutQuery q = new LauncherApps.ShortcutQuery();
-            q.setPackage(cn.getPackageName());
-            q.setActivity(cn);
-            q.setQueryFlags(flags);
-            List<android.content.pm.ShortcutInfo> list = la.getShortcuts(q, user);
-            if (list == null || list.isEmpty()) {
-                // some apps attach shortcuts to another activity: ask for the whole package
-                LauncherApps.ShortcutQuery q2 = new LauncherApps.ShortcutQuery();
-                q2.setPackage(cn.getPackageName());
-                q2.setQueryFlags(flags);
-                list = la.getShortcuts(q2, user);
-            }
-            if (list == null) return out;
-            for (android.content.pm.ShortcutInfo s : list) if (s.isEnabled()) out.add(s);
-            Collections.sort(out, new Comparator<android.content.pm.ShortcutInfo>() {
-                @Override public int compare(android.content.pm.ShortcutInfo a, android.content.pm.ShortcutInfo b) {
-                    return Integer.compare(a.getRank(), b.getRank());
-                }
-            });
+            if (!la.hasShortcutHostPermission()) return new ArrayList<>();
+            ArrayList<ShortcutInfo> out = queryShortcuts(cn.getPackageName(), cn, SHORTCUT_FLAGS);
+            // some apps attach shortcuts to another activity: ask for the whole package
+            if (out.isEmpty()) out = queryShortcuts(cn.getPackageName(), null, SHORTCUT_FLAGS);
+            out.sort(Comparator.comparingInt(ShortcutInfo::getRank));
+            return out;
         } catch (Exception e) {
             lastShortcutError = e.getClass().getSimpleName() + ": " + e.getMessage();
-            out.clear();
+            return new ArrayList<>();
         }
+    }
+
+    /** Every app's shortcuts, pinned ones included (for search). Empty unless Shelf is the default home. */
+    ArrayList<ShortcutInfo> allShortcuts() {
+        try {
+            if (!la.hasShortcutHostPermission()) return new ArrayList<>();
+            return queryShortcuts(null, null, SHORTCUT_FLAGS | LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED);
+        } catch (Exception e) {
+            return new ArrayList<>();
+        }
+    }
+
+    private ArrayList<ShortcutInfo> queryShortcuts(String pkg, ComponentName activity, int flags) {
+        LauncherApps.ShortcutQuery q = new LauncherApps.ShortcutQuery();
+        if (pkg != null) q.setPackage(pkg);
+        if (activity != null) q.setActivity(activity);
+        q.setQueryFlags(flags);
+        List<ShortcutInfo> list = la.getShortcuts(q, user);
+        ArrayList<ShortcutInfo> out = new ArrayList<>();
+        if (list != null) for (ShortcutInfo s : list) if (s.isEnabled()) out.add(s);
         return out;
     }
 
-    Drawable shortcutIcon(android.content.pm.ShortcutInfo s) {
+    Drawable shortcutIcon(ShortcutInfo s) {
         try {
             return la.getShortcutIconDrawable(s, 0);
         } catch (Exception e) {
@@ -166,7 +174,7 @@ final class Apps {
         }
     }
 
-    boolean startShortcut(android.content.pm.ShortcutInfo s) {
+    boolean startShortcut(ShortcutInfo s) {
         try {
             la.startShortcut(s, null, null);
             return true;

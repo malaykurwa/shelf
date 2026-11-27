@@ -50,6 +50,10 @@ android {
         warningsAsErrors = true
         // "Is something newer out?" checks change with time and machine; Dependabot tracks versions.
         disable += setOf("OldTargetApi", "AndroidGradlePluginVersion", "GradleDependency", "NewerVersionAvailable")
+        // Search asks only for READ_MEDIA_IMAGES/VIDEO/AUDIO, not READ_MEDIA_VISUAL_USER_SELECTED: a
+        // "Select photos" grant still works, search shows whatever MediaStore returns. tools:ignore in
+        // the manifest does not reach this check.
+        disable += "SelectedPhotoAccess"
         checkReleaseBuilds = true
         htmlReport = true
     }

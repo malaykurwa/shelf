@@ -65,6 +65,9 @@ public class LauncherActivity extends Activity {
     private CellLayout dock;
     private AppDrawer drawer;
     private FolderPopup folderPopup;
+    private SpotlightView spotlight;
+    /** The Settings dialog's "Search contacts" box while the dialog is up (the permission answer unticks it). */
+    private android.widget.CheckBox contactsBox;
     private TextView homePill;
     private boolean overPill;
     private GlassMenu menu;
@@ -72,7 +75,7 @@ public class LauncherActivity extends Activity {
     private boolean drawerOpen;
 
     // widgets
-    private static final int REQ_BIND = 71, REQ_CONFIGURE = 72;
+    private static final int REQ_BIND = 71, REQ_CONFIGURE = 72, REQ_MEDIA = 74, REQ_CONTACTS = 75;
     private AppWidgetHost widgetHost;
     private AppWidgetManager awm;
     private int pendingWidgetId = -1;
@@ -279,6 +282,7 @@ public class LauncherActivity extends Activity {
         dismissMenu();
         if (dragging) cancelDrag();
         folderPopup.close(true);
+        spotlight.close();
         if (drawerOpen) closeDrawer();
         pager.snapToPage(0);
     }
@@ -292,6 +296,7 @@ public class LauncherActivity extends Activity {
         if (pager == null) finish();
         else if (menu != null) dismissMenu();
         else if (dragging) cancelDrag();
+        else if (spotlight.isOpen()) spotlight.close();
         else if (folderPopup.isOpen()) folderPopup.close(true);
         else if (drawerOpen) { if (!drawer.onBack()) closeDrawer(); }
         else if (pager.getCurrentPage() != 0) pager.snapToPage(0);
@@ -370,11 +375,19 @@ public class LauncherActivity extends Activity {
         cbSearch.setChecked(drawer.isSearchBottom());
         cbSearch.setPadding(0, U.dp(this, 14), 0, 0);
         box.addView(cbSearch);
+        contactsBox = new android.widget.CheckBox(this);
+        contactsBox.setText(R.string.search_contacts);
+        contactsBox.setTextColor(Th.text(this));
+        contactsBox.setChecked(Search.Contacts.enabled(this));
+        contactsBox.setPadding(0, U.dp(this, 14), 0, 0);
+        contactsBox.setOnCheckedChangeListener((b, on) -> setContactSearch(on));
+        box.addView(contactsBox);
         box.addView(linkRow("Wallpaper & style", new Intent(Intent.ACTION_SET_WALLPAPER)));
         box.addView(linkRow("Default home app", new Intent(Settings.ACTION_HOME_SETTINGS)));
         android.widget.ScrollView sv = new android.widget.ScrollView(this);
         sv.addView(box);
         new AlertDialog.Builder(this, Th.dialog(this))
+                .setOnDismissListener(d -> contactsBox = null)
                 .setTitle("Settings")
                 .setView(sv)
                 .setNegativeButton("Cancel", null)
@@ -515,6 +528,7 @@ public class LauncherActivity extends Activity {
         pager = new PagedView(this);
         pager.listener = new PagedView.Listener() {
             @Override public void onSwipeUp() { openDrawer(); }
+            @Override public void onSwipeDown() { spotlight.open(); }
             @Override public void onLongPress(float x, float y) { showHomeMenu(x, y); }
             @Override public void onScroll(float pos) { dots.setPos(pos); }
         };
@@ -544,6 +558,9 @@ public class LauncherActivity extends Activity {
 
         folderPopup = new FolderPopup(this);
         root.addView(folderPopup, new FrameLayout.LayoutParams(-1, -1));
+
+        spotlight = new SpotlightView(this, home);
+        root.addView(spotlight, new FrameLayout.LayoutParams(-1, -1));
 
         // outline that shows where a dragged widget will land
         dropOutline = new View(this);
@@ -605,6 +622,7 @@ public class LauncherActivity extends Activity {
     private void applyIme(int imeBottom) {
         drawer.setPadding(insL, insetTop, insR, Math.max(insetBottom, imeBottom));
         folderPopup.avoidIme(imeBottom);
+        spotlight.applyInsets(insL, insetTop, insR, Math.max(insetBottom, imeBottom));
     }
 
     private void setLightBars(boolean light) {
@@ -886,11 +904,51 @@ public class LauncherActivity extends Activity {
         showMenu(anchor, labels.toArray(new String[0]), acts.toArray(new Runnable[0]));
     }
 
-    private void startSafely(Intent i) {
+    void startSafely(Intent i) {
         try {
             startActivity(i);
         } catch (Exception e) {
             Toast.makeText(this, "Not available on this device", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    void copyToClipboard(String text) {
+        getSystemService(android.content.ClipboardManager.class)
+                .setPrimaryClip(android.content.ClipData.newPlainText("Result", text));
+        Toast.makeText(this, "Copied " + text, Toast.LENGTH_SHORT).show();
+    }
+
+    /**
+     * Search's Files row: ask for photos, videos and music. Once Android stops showing the prompt
+     * (denied twice), open Shelf's app info so the user can still allow it there.
+     */
+    void requestMediaAccess() {
+        android.content.SharedPreferences sp = getSharedPreferences("prefs", MODE_PRIVATE);
+        if (sp.getBoolean("mediaAsked", false)
+                && !shouldShowRequestPermissionRationale(Search.Files.PERMISSIONS[0])) {
+            startSafely(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
+            return;
+        }
+        sp.edit().putBoolean("mediaAsked", true).apply();
+        requestPermissions(Search.Files.PERMISSIONS, REQ_MEDIA);
+    }
+
+    /** "Search contacts" takes effect at once; turning it on asks for READ_CONTACTS if needed. */
+    private void setContactSearch(boolean on) {
+        getSharedPreferences("prefs", MODE_PRIVATE).edit().putBoolean(Search.Contacts.PREF, on).apply();
+        if (on && checkSelfPermission(android.Manifest.permission.READ_CONTACTS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{android.Manifest.permission.READ_CONTACTS}, REQ_CONTACTS);
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int req, String[] perms, int[] results) {
+        super.onRequestPermissionsResult(req, perms, results);
+        if (req == REQ_MEDIA) spotlight.refresh();
+        if (req == REQ_CONTACTS && !Search.Contacts.enabled(this)) {
+            getSharedPreferences("prefs", MODE_PRIVATE).edit().putBoolean(Search.Contacts.PREF, false).apply();
+            if (contactsBox != null) contactsBox.setChecked(false);
+            Toast.makeText(this, "Contacts search needs access to your contacts", Toast.LENGTH_LONG).show();
         }
     }
 
@@ -1325,7 +1383,7 @@ public class LauncherActivity extends Activity {
     }
 
     /** Run an app shortcut published by the app (e.g. "New incognito tab"). */
-    private void launchShortcut(android.content.pm.ShortcutInfo s) {
+    void launchShortcut(android.content.pm.ShortcutInfo s) {
         if (apps.startShortcut(s)) {
             folderPopup.close(false);
             if (drawerOpen) closeDrawer();
