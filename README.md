@@ -29,6 +29,8 @@ For an app's own shortcuts (such as "New incognito tab") Shelf must be your **de
 ./gradlew lintDebug testDebugUnitTest
 ```
 
+Releases: bump `versionCode`/`versionName`, add a CHANGELOG section, then `tools/release.sh`. It reads the signing key settings from `~/.config/shelf/release.env`, builds a signed APK and AAB, verifies them, tags and publishes a GitHub release.
+
 Release builds are signed from environment variables, so no secret is ever committed:
 `SHELF_KEYSTORE`, `SHELF_KEYSTORE_PASSWORD`, `SHELF_KEY_ALIAS`, `SHELF_KEY_PASSWORD`, then `./gradlew assembleRelease`.
 

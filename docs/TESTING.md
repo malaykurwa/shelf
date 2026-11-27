@@ -7,7 +7,7 @@ Shelf has two layers of checks.
 | Layout model (folders, pages, widgets, drawer order, undo, grid resize) | `./gradlew testDebugUnitTest` | Everything in `Store.java` |
 | Everything you can touch | The manual checklist below, ideally on an API 35 emulator **and** a real phone | Touch handling, drag and drop, menus, drawer, widgets, theme, keyboard |
 
-Steps for an emulator (`tools/emulator.sh` does all of this, booting the `shelf-api35` AVD if needed):
+Steps for an emulator (`tools/emulator.sh` does all of this, booting the `shelf-api36` AVD if needed):
 
 ```
 adb install -r app/build/outputs/apk/debug/app-debug.apk

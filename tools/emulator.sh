@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 SDK=${ANDROID_HOME:-$HOME/Library/Android/sdk}
-AVD=${AVD:-shelf-api35}
+AVD=${AVD:-shelf-api36}
 
 if [ -z "$(adb devices | sed 1d | rg -w device || true)" ]; then
   "$SDK/emulator/emulator" -avd "$AVD" -no-snapshot-save -no-audio -no-boot-anim >/dev/null 2>&1 &
