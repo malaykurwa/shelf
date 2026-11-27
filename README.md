@@ -11,9 +11,10 @@ repeated long-presses and drags, keep the home screen for quick access, and stay
 - **App drawer:** your own order for apps and folders (drag to rearrange, or A-Z), folders inside the drawer, search at the top or bottom.
 - **Organize mode:** tap to tick apps, then tap a folder (or "+ New") to move them all in. Undo for every bulk change.
 - **Frosted long-press menu:** app name with icon buttons (info, remove, uninstall...), plus the app's own shortcuts.
+- **Pull-down search:** swipe down on the home screen to search apps, app shortcuts, settings, photos and music (and contacts, if you turn it on), do quick sums, or toggle the flashlight.
 - **Per-folder order:** A-Z or manual, set on each folder.
 - **Light and dark:** follows Android automatically; accents come from your wallpaper.
-- **Frugal:** no network access, no analytics, no background services. Permissions: `QUERY_ALL_PACKAGES` (to list your apps) and `REQUEST_DELETE_PACKAGES` (the Uninstall button).
+- **Frugal:** no network access, no analytics, no background services. Permissions: `QUERY_ALL_PACKAGES` (to list your apps), `REQUEST_DELETE_PACKAGES` (the Uninstall button), and, asked for only when you use them in search, `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`, `READ_MEDIA_AUDIO` and `READ_CONTACTS`.
 
 The home screen and the drawer are deliberately separate: the drawer is where you *organize*, the home screen is for *quick access*.
 
@@ -45,11 +46,13 @@ app/src/main/java/dev/malay/shelf/
   AppDrawer          drawer, search, Organize mode
   FolderPopup        the folder card
   GlassMenu          the frosted long-press menu
+  SpotlightView, Search   pull-down search: the panel, and its results and sources
+  Match, Calc, SettingsCatalog   search ranking, sums, settings screens (plain Java, unit-tested)
   Apps               installed apps, icons, app shortcuts
   PagedView, CellLayout, IconView, PageDots, SwipeUpLayout   small custom views
   Th                 light/dark colour tokens
   FolderNames        names a new folder from the apps' shared category
-app/src/test/        layout-model checks (JUnit wrapper + StoreChecks)
+app/src/test/        layout-model checks (JUnit wrapper + StoreChecks), SearchLogicTest
 app/src/androidTest/ UI flow tests (UiAutomator) run on an emulator
 .claude/skills/verify-shelf/   agent verification skill: control-shelf script, feature recipes
 docs/TESTING.md      manual test checklist and definition of done

@@ -4,6 +4,11 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added
+- Pull-down search: swipe down on the home screen to search apps, app shortcuts, system settings and your photos, videos and music from one field, with scope pills. It does sums (`12*7+3` shows `= 87`, Enter copies it), offers a web search, and with an empty field shows your recent picks and quick toggles (flashlight, Wi-Fi, Internet, Bluetooth, volume).
+- Opt-in contacts search: turn on "Search contacts" in Settings to find people by name or number.
+- Search asks for photo, video and music access only when you open its Files scope, and for contacts access only when you turn contacts search on.
+
 ### Changed
 - Licensed under GPL-3.0.
 - The crash screen asks you to report the crash as a GitHub issue.

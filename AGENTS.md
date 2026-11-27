@@ -41,6 +41,7 @@ Gradle runs on JDK 21. `control-shelf` sets `JAVA_HOME` to it when Homebrew's `o
 | Layer | Where | Run |
 |---|---|---|
 | Layout model | `app/src/test/.../StoreChecks.java`, run by `StoreLogicTest` under Robolectric | `./gradlew testDebugUnitTest` |
+| Search ranking, calculator, settings catalog | `app/src/test/.../SearchLogicTest.java` (plain JUnit) | `./gradlew testDebugUnitTest` |
 | UI flows | `app/src/androidTest/.../LauncherFlowsTest.java` | `./gradlew connectedDebugAndroidTest` |
 | Verification script | `.claude/skills/verify-shelf/scripts/test_uitree.py` | `python3 -m unittest discover -s .claude/skills/verify-shelf/scripts` |
 
@@ -54,6 +55,7 @@ Gradle runs on JDK 21. `control-shelf` sets `JAVA_HOME` to it when Homebrew's `o
 - `Store` and `Item` hold the layout model, persistence and undo snapshots. They have no view code.
 - `AppDrawer` is the drawer, search and Organize mode.
 - `FolderPopup` is the folder card. `GlassMenu` is the long-press menu.
+- `SpotlightView` is the pull-down search. `Search` holds its result model and the source behind each scope. `Match`, `Calc` and `SettingsCatalog` are pure and unit-tested in `SearchLogicTest`.
 - `Apps` loads installed apps, icons and categories. `FolderNames` names a new folder from the apps' shared category.
 - `Th` holds the light and dark colour tokens.
 
@@ -78,6 +80,6 @@ The release key and its passwords live in `~/.config/shelf/`. Every update must 
 ## Do not
 
 - Commit signing keys (`*.jks`, `*.keystore`), `release.env` or APKs.
-- Add permissions beyond `QUERY_ALL_PACKAGES` and `REQUEST_DELETE_PACKAGES` without asking.
+- Add permissions beyond `QUERY_ALL_PACKAGES`, `REQUEST_DELETE_PACKAGES`, `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`, `READ_MEDIA_AUDIO` and `READ_CONTACTS` without asking. Never add `READ_SMS`: Google Play rejects it.
 - Install a debug build over the owner's release install. The signatures differ, so Android refuses the update, and uninstalling first erases the owner's layout.
 - Reintroduce the old names (Nook, `dev.malay.nook`) or the old icon.
