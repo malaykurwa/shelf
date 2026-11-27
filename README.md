@@ -65,3 +65,7 @@ tools/release.sh     signed GitHub release
 ## License
 
 Not yet chosen. Until a license file is added, all rights are reserved.
+
+## License
+
+Shelf is free software under the [GNU General Public License v3.0](LICENSE). You may use, change and share it. If you distribute a modified version, you must publish its source under the same license.

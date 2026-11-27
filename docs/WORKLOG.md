@@ -23,7 +23,6 @@ settings (grid, icon size, search position), light/dark theme.
 - Dock drag reliability: defensive fixes were made, the original failure was never reproduced (ask what the first try did).
 - Widgets: drag handles for resizing were deferred (the size list stays).
 - Automate more of the manual checklist (drag and drop, widgets, pages) in `LauncherFlowsTest`; burn down `app/lint-baseline.xml`.
-- Choose a license.
 
 ## Parked ideas
 Widgets inside the drawer; built-in note/checklist cards and a "suggested widgets" starter page; drawer quick strip (recent

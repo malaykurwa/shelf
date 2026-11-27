@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Changed
+- Licensed under GPL-3.0.
+- The crash screen asks you to report the crash as a GitHub issue.
+
 ## [0.2.0] - 2026-11-27
 
 Renamed from Nook to Shelf (package `dev.malay.shelf`). It installs beside Nook rather than replacing it.

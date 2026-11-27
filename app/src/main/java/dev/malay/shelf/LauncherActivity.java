@@ -162,7 +162,7 @@ public class LauncherActivity extends Activity {
         col.setBackgroundColor(Color.rgb(20, 20, 24));
         col.setPadding(U.dp(this, 16), U.dp(this, 48), U.dp(this, 16), U.dp(this, 24));
         TextView head = new TextView(this);
-        head.setText("Shelf crashed. Screenshot this screen or tap Copy, and send it to Claude.");
+        head.setText("Shelf crashed. Tap Copy and paste the report into a new issue at github.com/malaykurwa/shelf/issues.");
         head.setTextColor(Color.WHITE);
         head.setTextSize(16);
         col.addView(head);
