@@ -112,6 +112,8 @@ public class LauncherActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, onBack);
         // Crash reporter: remember the stack trace and show it on screen instead of looping.
         final java.io.File crashFile = new java.io.File(getFilesDir(), "crash.txt");
         final Thread.UncaughtExceptionHandler prev = Thread.getDefaultUncaughtExceptionHandler();
@@ -275,10 +277,13 @@ public class LauncherActivity extends Activity {
         pager.snapToPage(0);
     }
 
-    @Override
-    @SuppressWarnings("deprecation")
-    public void onBackPressed() {
-        if (pager == null) super.onBackPressed();
+    /** Back closes the top-most thing; with nothing open a launcher stays put. */
+    private final android.window.OnBackInvokedCallback onBack = new android.window.OnBackInvokedCallback() {
+        @Override public void onBackInvoked() { handleBack(); }
+    };
+
+    private void handleBack() {
+        if (pager == null) finish();
         else if (menu != null) dismissMenu();
         else if (dragging) cancelDrag();
         else if (folderPopup.isOpen()) folderPopup.close(true);

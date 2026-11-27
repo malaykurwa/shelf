@@ -15,6 +15,7 @@
         android:supportsRtl="true"
         android:theme="@style/AppTheme">
 
+        <!-- Portrait on phones. Android 16 ignores the lock only on large screens (sw600dp+). -->
         <activity
             android:name=".LauncherActivity"
             android:clearTaskOnLaunch="true"
@@ -22,6 +23,7 @@
             android:exported="true"
             android:launchMode="singleTask"
             android:screenOrientation="portrait"
+            tools:ignore="DiscouragedApi,LockedOrientationActivity"
             android:stateNotNeeded="true"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
