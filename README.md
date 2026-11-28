@@ -7,7 +7,7 @@ repeated long-presses and drags, keep the home screen for quick access, and stay
 
 ## Highlights
 
-- **Home screen:** any number of pages, a dock, home folders, widgets (move by dragging, resize from the menu).
+- **Home screen:** any number of pages, a dock, home folders, widgets (picked from a sheet grouped by app, with live previews and the size each takes; move by dragging, resize from the menu).
 - **App drawer:** your own order for apps and folders (drag to rearrange, or A-Z), folders inside the drawer, search at the top or bottom.
 - **Organize mode:** tap to tick apps, then tap a folder (or "+ New") to move them all in. Undo for every bulk change.
 - **Frosted long-press menu:** app name with icon buttons (info, remove, uninstall...), plus the app's own shortcuts.

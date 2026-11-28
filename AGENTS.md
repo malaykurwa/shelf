@@ -42,6 +42,7 @@ Gradle runs on JDK 21. `control-shelf` sets `JAVA_HOME` to it when Homebrew's `o
 |---|---|---|
 | Layout model | `app/src/test/.../StoreChecks.java`, run by `StoreLogicTest` under Robolectric | `./gradlew testDebugUnitTest` |
 | Search ranking, calculator, settings catalog | `app/src/test/.../SearchLogicTest.java` (plain JUnit) | `./gradlew testDebugUnitTest` |
+| Widget picker model | `app/src/test/.../WidgetCatalogTest.java` (plain JUnit) | `./gradlew testDebugUnitTest` |
 | UI flows | `app/src/androidTest/.../LauncherFlowsTest.java` | `./gradlew connectedDebugAndroidTest` |
 | Verification script | `.claude/skills/verify-shelf/scripts/test_uitree.py` | `python3 -m unittest discover -s .claude/skills/verify-shelf/scripts` |
 
@@ -57,6 +58,7 @@ Gradle runs on JDK 21. `control-shelf` sets `JAVA_HOME` to it when Homebrew's `o
 - `FolderPopup` is the folder card. `GlassMenu` is the long-press menu.
 - `SpotlightView` is the pull-down search. `Search` holds its result model and the source behind each scope. `Match`, `Calc` and `SettingsCatalog` are pure and unit-tested in `SearchLogicTest`.
 - `Apps` loads installed apps, icons and categories. `FolderNames` names a new folder from the apps' shared category.
+- `WidgetPicker` is the widget picker sheet. `WidgetCatalog` is its pure model (grouping, order, search), tested in `WidgetCatalogTest`.
 - `Th` holds the light and dark colour tokens.
 
 ## Conventions

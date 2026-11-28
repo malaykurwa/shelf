@@ -164,7 +164,7 @@ Pass = the **Expected** column happens and nothing crashes (no `AndroidRuntime` 
 ### E. Widgets
 | # | Step | Expected |
 |---|---|---|
-| E1 | Long-press empty home space → Widgets | List of installed widgets with sizes |
+| E1 | Long-press empty home space → Widgets | Picker sheet: one section per app (A-Z, "N widgets"); tapping a header shows cards with the widget's real preview, name, size (`2 × 2`), "Resizable" tag and description; search narrows to matching apps and widgets; Back, Home or a swipe down on the title closes it |
 | E2 | Pick the Weather/Clock widget (first time) | Android asks to allow Shelf to show it; after Allow the widget appears at its default size |
 | E3 | Pick a widget with a setup screen | Setup screen opens; after finishing, widget appears; Back from setup adds nothing |
 | E4 | Widget on a full page | Moves to the next page that has room (or a new page) |
@@ -184,7 +184,7 @@ Pass = the **Expected** column happens and nothing crashes (no `AndroidRuntime` 
 | F4 | Back button with nothing open | Stays on the launcher |
 | F5 | Long-press empty space → Wallpaper & style / Default home app settings | The system screens open |
 
-Known limits (not defects): widgets cannot be dragged, only resized/removed from their menu; widget previews are text-only in the picker; no notification badges, themed icons or settings screen.
+Known limits (not defects): widgets cannot be dragged, only resized/removed from their menu; no notification badges, themed icons or settings screen.
 
 ## Definition of done
 

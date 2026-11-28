@@ -31,7 +31,7 @@ final class WidgetCatalog {
         }
 
         /** "2 × 2". */
-        String size() { return spanX + " × " + spanY; }
+        String size() { return spanX + " \u00D7 " + spanY; }
     }
 
     static final class Group<H> {

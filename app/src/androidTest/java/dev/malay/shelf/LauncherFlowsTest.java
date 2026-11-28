@@ -21,6 +21,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.io.IOException;
+import java.util.regex.Pattern;
 
 /**
  * End-to-end flows from docs/TESTING.md, driven through the real launcher as the home app.
@@ -221,6 +222,28 @@ public class LauncherFlowsTest {
         openSearch();
         assertNotNull(find(By.text("Apps")));
         assertFalse("no Contacts pill", d.hasObject(By.text("Contacts")));
+    }
+
+    @Test
+    public void widgetPickerGroupsWidgetsByAppWithSizes() {
+        awaitHome();
+        Point p = new Point(d.getDisplayWidth() / 2, d.getDisplayHeight() / 2);
+        d.swipe(p.x, p.y, p.x, p.y, 200); // ~1 s hold on empty space
+        find(By.text("Widgets")).click();
+        assertNotNull("picker open", find(By.text("Search widgets")));
+        assertNotNull("Calendar is listed", find(By.text("Calendar")));
+
+        find(By.text("Clock")).click(); // the Clock app's section opens
+        assertNotNull("a card shows its size", find(By.text(Pattern.compile("\\d+ \u00D7 \\d+"))));
+
+        find(By.text("Search widgets")).setText("stopw");
+        assertNotNull("Stopwatch matches", find(By.text("Stopwatch")));
+        assertTrue("other apps are filtered out", d.wait(Until.gone(By.text("Calendar")), WAIT));
+
+        d.pressBack();
+        if (!d.wait(Until.gone(By.text("Widgets")), WAIT)) d.pressBack(); // the first Back may only hide the keyboard
+        assertTrue("Back closes the picker", d.wait(Until.gone(By.text("Widgets")), WAIT));
+        assertNotNull("home again", find(By.desc("Phone")));
     }
 
     // ---- helpers ----

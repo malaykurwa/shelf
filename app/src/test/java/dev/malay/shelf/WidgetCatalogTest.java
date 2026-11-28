@@ -52,7 +52,7 @@ public class WidgetCatalogTest {
 
     @Test
     public void sizeReadsWidthTimesHeight() {
-        assertEquals("3 × 2", ALL.get(2).size());
+        assertEquals("3 \u00D7 2", ALL.get(2).size());
         assertEquals("", ALL.get(3).description); // a missing description reads as empty
     }
 

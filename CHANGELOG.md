@@ -4,6 +4,9 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Changed
+- Widget picker: widgets are grouped by app, each with its real preview, name, description and the size it takes on your grid (`2 × 2`). Tap an app to see its widgets, or search by app or widget name.
+
 ## [0.3.0] - 2026-11-27
 
 ### Added

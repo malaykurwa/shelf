@@ -38,6 +38,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 
 /**
  * The home screen. Swipe between pages, swipe up for the app drawer, long-press an icon to
@@ -66,6 +67,7 @@ public class LauncherActivity extends Activity {
     private AppDrawer drawer;
     private FolderPopup folderPopup;
     private SpotlightView spotlight;
+    private WidgetPicker widgetPicker;
     /** The Settings dialog's "Search contacts" box while the dialog is up (the permission answer unticks it). */
     private android.widget.CheckBox contactsBox;
     private TextView homePill;
@@ -283,6 +285,7 @@ public class LauncherActivity extends Activity {
         if (dragging) cancelDrag();
         folderPopup.close(true);
         spotlight.close();
+        widgetPicker.close();
         if (drawerOpen) closeDrawer();
         pager.snapToPage(0);
     }
@@ -297,6 +300,7 @@ public class LauncherActivity extends Activity {
         else if (menu != null) dismissMenu();
         else if (dragging) cancelDrag();
         else if (spotlight.isOpen()) spotlight.close();
+        else if (widgetPicker.isOpen()) widgetPicker.close();
         else if (folderPopup.isOpen()) folderPopup.close(true);
         else if (drawerOpen) { if (!drawer.onBack()) closeDrawer(); }
         else if (pager.getCurrentPage() != 0) pager.snapToPage(0);
@@ -564,6 +568,9 @@ public class LauncherActivity extends Activity {
         spotlight = new SpotlightView(this, home);
         root.addView(spotlight, new FrameLayout.LayoutParams(-1, -1));
 
+        widgetPicker = new WidgetPicker(this, home, this::startAddWidget);
+        root.addView(widgetPicker, new FrameLayout.LayoutParams(-1, -1));
+
         // outline that shows where a dragged widget will land
         dropOutline = new View(this);
         GradientDrawable od = new GradientDrawable();
@@ -625,6 +632,7 @@ public class LauncherActivity extends Activity {
         drawer.setPadding(insL, insetTop, insR, Math.max(insetBottom, imeBottom));
         folderPopup.avoidIme(imeBottom);
         spotlight.applyInsets(insL, insetTop, insR, Math.max(insetBottom, imeBottom));
+        widgetPicker.applyInsets(insL, insetTop, insR, Math.max(insetBottom, imeBottom));
     }
 
     private void setLightBars(boolean light) {
@@ -1009,36 +1017,31 @@ public class LauncherActivity extends Activity {
     }
 
     private void showWidgetPicker() {
-        final ArrayList<AppWidgetProviderInfo> list = new ArrayList<>(awm.getInstalledProviders());
-        final android.content.pm.PackageManager pm = getPackageManager();
-        Collections.sort(list, new Comparator<AppWidgetProviderInfo>() {
-            @Override public int compare(AppWidgetProviderInfo a, AppWidgetProviderInfo b) {
-                return String.valueOf(a.loadLabel(pm)).compareToIgnoreCase(String.valueOf(b.loadLabel(pm)));
-            }
-        });
-        if (list.isEmpty()) {
+        android.content.pm.PackageManager pm = getPackageManager();
+        HashMap<String, String> appLabels = new HashMap<>();
+        ArrayList<WidgetCatalog.Entry<AppWidgetProviderInfo>> all = new ArrayList<>();
+        for (AppWidgetProviderInfo info : awm.getInstalledProviders()) {
+            if ((info.widgetCategory & AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN) == 0
+                    || (info.widgetFeatures & AppWidgetProviderInfo.WIDGET_FEATURE_HIDE_FROM_PICKER) != 0) continue;
+            String pkg = info.provider.getPackageName();
+            String app = appLabels.computeIfAbsent(pkg, k -> {
+                try {
+                    return String.valueOf(pm.getApplicationLabel(pm.getApplicationInfo(k, 0)));
+                } catch (Exception e) {
+                    return k;
+                }
+            });
+            CharSequence desc = info.loadDescription(this);
+            int[] sp = spansFor(info);
+            all.add(new WidgetCatalog.Entry<>(pkg, app, info.loadLabel(pm), desc == null ? "" : desc.toString(),
+                    sp[0], sp[1], info.resizeMode != AppWidgetProviderInfo.RESIZE_NONE, info));
+        }
+        if (all.isEmpty()) {
             Toast.makeText(this, "No widgets available", Toast.LENGTH_SHORT).show();
             return;
         }
-        String[] names = new String[list.size()];
-        for (int i = 0; i < names.length; i++) {
-            AppWidgetProviderInfo info = list.get(i);
-            int[] sp = spansFor(info);
-            String app;
-            try {
-                app = String.valueOf(pm.getApplicationLabel(pm.getApplicationInfo(info.provider.getPackageName(), 0)));
-            } catch (Exception e) {
-                app = info.provider.getPackageName();
-            }
-            names[i] = app + " \u2013 " + info.loadLabel(pm) + "  (" + sp[0] + "\u00D7" + sp[1] + ")";
-        }
-        new AlertDialog.Builder(this, Th.dialog(this))
-                .setTitle("Add widget")
-                .setItems(names, new android.content.DialogInterface.OnClickListener() {
-                    @Override public void onClick(android.content.DialogInterface d, int which) {
-                        startAddWidget(list.get(which));
-                    }
-                }).show();
+        float d = getResources().getDisplayMetrics().density;
+        widgetPicker.open(all, Math.round(cellWidthDp() * d), Math.round(cellHeightDp() * d));
     }
 
     private void startAddWidget(AppWidgetProviderInfo info) {
