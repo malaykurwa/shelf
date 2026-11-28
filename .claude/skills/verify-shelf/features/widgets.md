@@ -12,6 +12,7 @@ Long-press empty home space > **Widgets** opens the widget picker: a full-height
 - `widgets-search`: a query keeps apps whose name matches and, in other apps, the widgets whose name or description matches. Matching sections open. No match shows "No widgets match".
 - `widgets-add`: tapping a card adds the widget to the home screen, through the system bind prompt and the widget's own setup screen when it has one.
 - `widgets-close`: Back (keyboard first), Home, or a swipe down on the title closes the picker.
+- `widgets-move`: a long press anywhere on a placed widget, its own buttons included, lifts it (menu **Resize** / **Remove**); dragging shows an outline and dropping on free cells moves it. A plain tap still reaches the widget.
 
 ## How to get to it (user POV)
 
@@ -27,6 +28,7 @@ Preconditions: Shelf is home, light mode, no widget in the middle of the screen.
 - **Close.** Run `control-shelf back`, then `control-shelf expect --gone --text "Search widgets"`. Open it again and run `control-shelf home`: it closes too. A swipe down on the title (`adb shell input swipe 540 240 540 1200 300`) closes it as well.
 - **Dark.** Run `control-shelf night yes`, open the picker, expand Chrome and Clock, and save `control-shelf shot widgets-dark`. Previews follow dark mode. Run `control-shelf back` and `control-shelf night no`.
 - **Add.** Open the picker, expand Clock, then `control-shelf tap --desc "Analog, 3 × 2"`. If Android asks "Create widget and allow access?", tap **Always allow Shelf to create widgets and access their data**, then **Create**. The Clock app then asks for a face: `control-shelf tap --text Scallop`. `control-shelf expect --desc Analog` passes on the home screen. Save `control-shelf shot widgets-added`.
+- **Move.** Add Chrome's search bar (search `chrome search`, tap `Chrome search, 4 × 2`; it has no setup screen). Run `control-shelf longpress --desc "Chrome search"`, then `control-shelf expect --desc Remove`: the menu shows and Chrome did not open. Run `control-shelf back`. Read its centre from `ui`, then hold and drag it two rows down: `adb shell "input motionevent DOWN X Y; sleep 0.8; input motionevent MOVE X Y2; sleep 0.6; input motionevent UP X Y2"`. `ui` shows `Chrome search` lower. Do the same on the Clock widget. Save `control-shelf shot widgets-moved`.
 - End with `control-shelf crashes`.
 
 ## Gotchas
@@ -35,4 +37,6 @@ Preconditions: Shelf is home, light mode, no widget in the middle of the screen.
 - Clock widgets open a setup screen (a face or a style) before they land. Back from it adds nothing.
 - Previews are hidden from `ui` on purpose (they are pictures). Judge them in the PNG.
 - The Clock app draws its previews at ten times their size for the launcher to scale down. A card that shows one giant digit means that scaling broke.
+- `control-shelf drag` (`input draganddrop`) starts moving right at the long-press timeout, so it races the widget's lift. Hold with `input motionevent` as above.
+- The widget menu buttons are icons: find them with `--desc Resize` and `--desc Remove`, not `--text`.
 - The home screen behind the picker is hidden while it is open, so `--desc` of a home icon does not match until it closes.

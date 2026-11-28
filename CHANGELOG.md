@@ -7,6 +7,9 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 ### Changed
 - Widget picker: widgets are grouped by app, each with its real preview, name, description and the size it takes on your grid (`2 × 2`). Tap an app to see its widgets, or search by app or widget name.
 
+### Fixed
+- Placed widgets can be moved again: a long press on a widget's own buttons (a search bar, a clock face) lifted nothing and opened the widget's app instead.
+
 ## [0.3.0] - 2026-11-27
 
 ### Added

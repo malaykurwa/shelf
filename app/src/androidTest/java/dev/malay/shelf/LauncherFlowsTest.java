@@ -6,6 +6,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import android.graphics.Point;
+import android.graphics.Rect;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -226,11 +227,7 @@ public class LauncherFlowsTest {
 
     @Test
     public void widgetPickerGroupsWidgetsByAppWithSizes() {
-        awaitHome();
-        Point p = new Point(d.getDisplayWidth() / 2, d.getDisplayHeight() / 2);
-        d.swipe(p.x, p.y, p.x, p.y, 200); // ~1 s hold on empty space
-        find(By.text("Widgets")).click();
-        assertNotNull("picker open", find(By.text("Search widgets")));
+        openWidgetPicker();
         assertNotNull("Calendar is listed", find(By.text("Calendar")));
 
         find(By.text("Clock")).click(); // the Clock app's section opens
@@ -246,7 +243,55 @@ public class LauncherFlowsTest {
         assertNotNull("home again", find(By.desc("Phone")));
     }
 
+    @Test
+    public void placedWidgetMovesByLongPressAndDrag() throws IOException {
+        Rect before = addChromeSearchWidget().getVisibleBounds();
+        // hold on the widget's own search box (it takes taps), then drag it two rows down
+        Point from = new Point(before.centerX(), before.centerY());
+        Point to = new Point(before.centerX(), before.centerY() + before.height());
+        d.swipe(new Point[]{from, from, to, to}, 150);
+        assertTrue("the drag did not open Chrome", d.wait(Until.hasObject(By.desc("Phone").pkg(PKG)), WAIT));
+        assertTrue("widget moved down", topReaches("Chrome search", before.bottom - 4));
+        removeWidget("Chrome search");
+    }
+
     // ---- helpers ----
+
+    private void openWidgetPicker() {
+        awaitHome();
+        Point p = new Point(d.getDisplayWidth() / 2, d.getDisplayHeight() / 2);
+        d.swipe(p.x, p.y, p.x, p.y, 200); // ~1 s hold on empty space
+        find(By.text("Widgets")).click();
+        assertNotNull("picker open", find(By.text("Search widgets")));
+    }
+
+    /** Adds Chrome's search bar (no setup screen) through the picker and returns it on the home screen. */
+    private UiObject2 addChromeSearchWidget() throws IOException {
+        d.executeShellCommand("appwidget grantbind --package " + PKG + " --user 0");
+        openWidgetPicker();
+        find(By.text("Search widgets")).setText("chrome search");
+        find(By.desc(Pattern.compile("Chrome search, \\d+ \u00D7 \\d+"))).click();
+        assertTrue("picker closed", d.wait(Until.gone(By.text("Widgets")), WAIT));
+        awaitHome(); // the page is rebuilt with the new widget
+        return find(By.desc("Chrome search"));
+    }
+
+    private void removeWidget(String desc) {
+        find(By.desc(desc)).longClick();
+        find(By.desc("Remove")).click();
+        assertTrue("widget removed", d.wait(Until.gone(By.desc(desc)), WAIT));
+    }
+
+    /** Waits until the element's top edge is at or below {@code y} (after a drop the page is rebuilt). */
+    private boolean topReaches(String desc, int y) {
+        long end = System.currentTimeMillis() + WAIT;
+        while (System.currentTimeMillis() < end) {
+            UiObject2 o = d.findObject(By.desc(desc));
+            if (o != null && o.getVisibleBounds().top >= y) return true;
+            d.waitForIdle();
+        }
+        return false;
+    }
 
     private static final String SEARCH_HINT = "Search apps and settings";
 

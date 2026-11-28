@@ -212,7 +212,12 @@ public class LauncherActivity extends Activity {
         getWindow().setAttributes(wlp);
         loadSettings();
         awm = AppWidgetManager.getInstance(this);
-        widgetHost = new AppWidgetHost(this, 1024);
+        widgetHost = new AppWidgetHost(this, 1024) {
+            @Override
+            protected AppWidgetHostView onCreateView(android.content.Context c, int id, AppWidgetProviderInfo info) {
+                return new WidgetHostView(c);
+            }
+        };
         store = new Store(getSharedPreferences("layout", MODE_PRIVATE));
         store.namer = new Store.Namer() {
             @Override public String name(ComponentName a, ComponentName b) {

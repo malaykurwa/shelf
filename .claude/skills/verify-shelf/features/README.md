@@ -23,6 +23,6 @@ Each file here is a recipe that proves one user-facing feature on the emulator w
 - [Folder card](./folder-card.md): open a folder, rename it with the keyboard up, A-Z order.
 - [Pull-down search](./spotlight.md): open, scopes, calculator, Recent, row limit, contacts permission, shade, Settings button, close.
 - [Theme and settings](./theme-settings.md): light and dark mode, the Settings dialog.
-- [Widgets](./widgets.md): the picker (apps, previews, sizes, search) and adding a widget.
+- [Widgets](./widgets.md): the picker (apps, previews, sizes, search), adding a widget, moving a placed one.
 
-Not yet mapped: drag and drop on the home screen, moving and resizing placed widgets, adding and removing pages. `docs/TESTING.md` sections B, E and P cover them by hand.
+Not yet mapped: drag and drop on the home screen, resizing placed widgets, adding and removing pages. `docs/TESTING.md` sections B, E and P cover them by hand.
