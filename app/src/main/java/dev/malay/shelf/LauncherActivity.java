@@ -49,7 +49,7 @@ public class LauncherActivity extends Activity {
     int cols = 5, rows = 6, dockCols = 5, drawerCols = 5;
     float iconScale = 1f;
 
-    private static final int FROM_HOME = 0, FROM_DOCK = 1, FROM_FOLDER = 2, FROM_DRAWER = 3, FROM_DFOLDER = 4, FROM_DFENTRY = 5, FROM_WIDGET = 6;
+    private static final int FROM_HOME = 0, FROM_DOCK = 1, FROM_FOLDER = 2, FROM_DRAWER = 3, FROM_DFOLDER = 4, FROM_DFENTRY = 5, FROM_WIDGET = 6, FROM_PICKER = 7;
     private static final int T_NONE = 0, T_CELL = 1, T_DOCK = 2, T_FOLDER = 3,
             T_DRAWER = 4;
 
@@ -82,6 +82,8 @@ public class LauncherActivity extends Activity {
     private AppWidgetManager awm;
     private int pendingWidgetId = -1;
     private AppWidgetProviderInfo pendingInfo;
+    /** The widget picked in the picker while it is being dragged into place. */
+    private AppWidgetProviderInfo placingInfo;
     private Store.Spot pendingSpot;
 
     // drag state
@@ -95,6 +97,7 @@ public class LauncherActivity extends Activity {
     private int dReorderPos = -1;
     private boolean dReorderAfter;
     private View dropOutline;
+    private GradientDrawable outlineBg;
     private int insL, insR;
     private boolean lastDark;
     private float lastFontScale;
@@ -574,16 +577,22 @@ public class LauncherActivity extends Activity {
         spotlight = new SpotlightView(this, home);
         root.addView(spotlight, new FrameLayout.LayoutParams(-1, -1));
 
-        widgetPicker = new WidgetPicker(this, home, this::addWidgetAtFreeSpot);
+        widgetPicker = new WidgetPicker(this, home, new WidgetPicker.Listener() {
+            @Override public void place(AppWidgetProviderInfo info, WidgetSpans.Span size, View preview, boolean held) {
+                beginPlaceWidget(info, size, preview, held);
+            }
+
+            @Override public void addAtFreeSpot(AppWidgetProviderInfo info, WidgetSpans.Span size) {
+                addWidgetAtFreeSpot(info, size);
+            }
+        });
         root.addView(widgetPicker, new FrameLayout.LayoutParams(-1, -1));
 
         // outline that shows where a dragged widget will land
         dropOutline = new View(this);
-        GradientDrawable od = new GradientDrawable();
-        od.setColor(Th.withAlpha(Th.accent(this), 40));
-        od.setStroke(U.dp(this, 2), Th.accent(this));
-        od.setCornerRadius(U.dp(this, 14));
-        dropOutline.setBackground(od);
+        outlineBg = new GradientDrawable();
+        outlineBg.setCornerRadius(U.dp(this, 14));
+        dropOutline.setBackground(outlineBg);
         dropOutline.setVisibility(View.GONE);
         root.addView(dropOutline, new FrameLayout.LayoutParams(0, 0));
 
@@ -1302,6 +1311,11 @@ public class LauncherActivity extends Activity {
 
     /** Long-press on a widget: it lifts so it can be dragged to another spot (menu shows Resize / Remove). */
     private void beginDragFromWidget(Item w, View v) {
+        beginDrag(w, FROM_WIDGET, widgetArt(v), v, screenRect(v));
+    }
+
+    /** A widget's picture for the drag proxy, at most 180 dp on its longer side. */
+    private Bitmap widgetArt(View v) {
         int bw = Math.max(1, v.getWidth()), bh = Math.max(1, v.getHeight());
         float sc = Math.min(1f, U.dp(this, 180) / (float) Math.max(bw, bh));
         Bitmap b = Bitmap.createBitmap(Math.max(1, (int) (bw * sc)), Math.max(1, (int) (bh * sc)), Bitmap.Config.ARGB_8888);
@@ -1311,7 +1325,50 @@ public class LauncherActivity extends Activity {
             v.draw(c);
         } catch (Throwable ignored) {
         }
-        beginDrag(w, FROM_WIDGET, b, v, screenRect(v));
+        return b;
+    }
+
+    /**
+     * A widget picked in the picker follows the finger over the home screen with an outline of
+     * its size where it would land; letting go on free cells adds it there. After a tap (no finger
+     * down) it starts over the first free spot, and the next touch drags it or drops it where it lands.
+     */
+    private void beginPlaceWidget(AppWidgetProviderInfo info, WidgetSpans.Span size, View preview, boolean held) {
+        if (!held) {
+            Store.Spot s = store.freeSpot(null, pager.getCurrentPage(), size.x, size.y, cols, rows);
+            if (s == null) {
+                Toast.makeText(this, "No room on the home screen", Toast.LENGTH_SHORT).show();
+                widgetPicker.unpark();
+                return;
+            }
+            if (s.page != pager.getCurrentPage()) {
+                pager.jumpToPage(s.page);
+                dots.setPos(s.page);
+            }
+            CellLayout cl = (CellLayout) pager.getPage(s.page);
+            Rect r = cl.cellRect(s.x, s.y, s.spanX, s.spanY);
+            int[] l = new int[2];
+            cl.getLocationOnScreen(l);
+            lastX = l[0] + r.exactCenterX();
+            lastY = l[1] + r.exactCenterY();
+            Toast.makeText(this, "Drag the widget into place, or tap where it should go", Toast.LENGTH_LONG).show();
+        }
+        placingInfo = info;
+        beginDrag(store.newWidget(info.provider, -1, size.x, size.y), FROM_PICKER, widgetArt(preview), null, null);
+    }
+
+    /** The picked widget was let go: add it at {@code spot}, or back to the picker when it could not land. */
+    private void finishPlacing(Store.Spot spot) {
+        AppWidgetProviderInfo info = placingInfo;
+        placingInfo = null;
+        if (spot == null) {
+            Toast.makeText(this, "No room there", Toast.LENGTH_SHORT).show();
+            rebind();
+            widgetPicker.unpark();
+            return;
+        }
+        widgetPicker.close();
+        startAddWidget(info, spot);
     }
 
     void beginDragFromDrawer(Apps.App a, View anchorView) {
@@ -1341,7 +1398,7 @@ public class LauncherActivity extends Activity {
         mergeReady = false;
         hoverKey = -1;
         proxyW = proxyH = Math.round(iconSize * 1.15f);
-        if (from == FROM_WIDGET) {
+        if (it.type == Item.WIDGET) {
             proxyW = art.getWidth();
             proxyH = art.getHeight();
         }
@@ -1352,7 +1409,7 @@ public class LauncherActivity extends Activity {
         root.addView(proxy, new FrameLayout.LayoutParams(proxyW, proxyH));
         if (src != null) src.setAlpha(0f);
 
-        if (!organizing()) showItemMenu(it, from, anchor);
+        if (!organizing() && from != FROM_PICKER) showItemMenu(it, from, anchor);
         if (from == FROM_DRAWER && !organizing()) homePill.setVisibility(View.VISIBLE);
         root.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
         onDragMove(lastX, lastY);
@@ -1633,19 +1690,15 @@ public class LauncherActivity extends Activity {
                     cx = c[0];
                     cy = c[1];
                     center = cl.inCenter(rx - l[0], ry - l[1], cx, cy, 0.7f);
-                    if (dragFrom == FROM_WIDGET) {
-                        // the widget lands with the finger roughly in its middle, if the cells are free
+                    if (dragItem.type == Item.WIDGET) {
+                        // the widget lands with the finger in its middle, if the cells are free
                         int sx = dragItem.spanX, sy = dragItem.spanY;
-                        cx = Math.max(0, Math.min(cols - sx, cx - (sx - 1) / 2));
-                        cy = Math.max(0, Math.min(rows - sy, cy - (sy - 1) / 2));
-                        boolean ok = store.areaFree(dragItem, page, cx, cy, sx, sy, cols, rows);
+                        int[] tl = cl.spanAt(rx - l[0], ry - l[1], sx, sy);
+                        cx = tl[0];
+                        cy = tl[1];
                         Rect cr = cl.cellRect(cx, cy, sx, sy);
-                        FrameLayout.LayoutParams olp = new FrameLayout.LayoutParams(cr.width(), cr.height());
-                        olp.leftMargin = cr.left + l[0] - rl[0];
-                        olp.topMargin = cr.top + l[1] - rl[1];
-                        dropOutline.setLayoutParams(olp);
-                        dropOutline.setAlpha(ok ? 1f : 0.45f);
-                        dropOutline.setVisibility(View.VISIBLE);
+                        cr.offset(l[0] - rl[0], l[1] - rl[1]);
+                        showOutline(cr, store.areaFree(dragItem, page, cx, cy, sx, sy, cols, rows));
                         outlineWanted = true;
                     }
                     int w = root.getWidth(), m = U.dp(this, 28);
@@ -1680,7 +1733,7 @@ public class LauncherActivity extends Activity {
                     ll.leftMargin = (dReorderAfter ? cr.right : cr.left) - rl[0] - lw / 2;
                     ll.topMargin = cr.top - rl[1];
                     dropOutline.setLayoutParams(ll);
-                    dropOutline.setAlpha(1f);
+                    outlineColor(true);
                     dropOutline.setVisibility(View.VISIBLE);
                     outlineWanted = true;
                 }
@@ -1691,6 +1744,22 @@ public class LauncherActivity extends Activity {
             else if (kind == T_DOCK) updateHover(Item.DOCK, 0, cx, 0, center);
             else clearHover();
         }
+    }
+
+    /** The frame where a widget would land (or what a resize would cover), in root coordinates; red when blocked. */
+    private void showOutline(Rect onRoot, boolean ok) {
+        FrameLayout.LayoutParams olp = new FrameLayout.LayoutParams(onRoot.width(), onRoot.height());
+        olp.leftMargin = onRoot.left;
+        olp.topMargin = onRoot.top;
+        dropOutline.setLayoutParams(olp);
+        outlineColor(ok);
+        dropOutline.setVisibility(View.VISIBLE);
+    }
+
+    private void outlineColor(boolean ok) {
+        int c = ok ? Th.accent(this) : Th.danger();
+        outlineBg.setColor(Th.withAlpha(c, ok ? 40 : 60));
+        outlineBg.setStroke(U.dp(this, 2), c);
     }
 
     // -- hover => "this will make a folder" --
@@ -1831,9 +1900,14 @@ public class LauncherActivity extends Activity {
     }
 
     private void cancelDrag() {
+        boolean placing = dragFrom == FROM_PICKER;
         dismissMenu();
         endDragUi();
         rebind();
+        if (placing) {
+            placingInfo = null;
+            widgetPicker.unpark();
+        }
     }
 
     private void onDrop() {
@@ -1851,6 +1925,11 @@ public class LauncherActivity extends Activity {
         boolean orgMode = drawerOpen && drawer.isOrganizing();
         boolean tapHold = !movedFromStart(lastX, lastY); // held but not dragged: nothing moves, menu stays
         endDragUi();
+        if (from == FROM_PICKER) {
+            boolean lands = kind == T_CELL && store.areaFree(it, page, x, y, it.spanX, it.spanY, cols, rows);
+            finishPlacing(lands ? new Store.Spot(page, x, y, it.spanX, it.spanY) : null);
+            return;
+        }
         if (tapHold) {
             drawer.rebuild(); // un-dim the held icon; any menu stays open for the user to tap
             rebind();

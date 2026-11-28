@@ -165,9 +165,9 @@ Pass = the **Expected** column happens and nothing crashes (no `AndroidRuntime` 
 | # | Step | Expected |
 |---|---|---|
 | E1 | Long-press empty home space → Widgets | Picker sheet: one section per app (A-Z, "N widgets"); tapping a header shows cards with the widget's real preview, name, "Resizable" tag, size chips (up to 4, default selected) and description; a chip picks the size it is added at; search narrows to matching apps and widgets; Back, Home or a swipe down on the title closes it |
-| E2 | Pick the Weather/Clock widget (first time) | Android asks to allow Shelf to show it; after Allow the widget appears at its default size |
+| E2 | Hold a card in the picker and drag it over the home screen (first time) | Picker slides away; an outline of the selected size follows the finger (red over taken cells, page flips at the edge). On free cells: Android asks to allow Shelf to show it; after Allow the widget appears exactly there, at the selected size |
 | E3 | Pick a widget with a setup screen | Setup screen opens; after finishing, widget appears; Back from setup adds nothing |
-| E4 | Widget on a full page | Moves to the next page that has room (or a new page) |
+| E4 | Let a picked widget go on taken cells | "No room there"; the picker comes back as it was (search text, open sections). Tap a card instead: the outline waits over the first free spot (next page if this one is full); the next tap drops it there, Back returns to the picker. TalkBack: the card's "Add to first free spot" action adds it without dragging |
 | E5 | Swipe pages with a widget on screen | Pages still scroll; widget stays live |
 | E6 | Long-press a widget → glass menu → Resize | Only sizes that fit are offered; widget re-lays out |
 | E7 | Long-press a widget → glass menu → Remove widget | Widget gone; its cells free |

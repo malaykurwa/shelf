@@ -77,6 +77,16 @@ final class CellLayout extends ViewGroup {
         return Math.abs(x - mx) <= cellW * frac / 2f && Math.abs(y - my) <= cellH * frac / 2f;
     }
 
+    /**
+     * Top-left cell of an {@code sx} by {@code sy} block centred on a point in this view's own
+     * coordinates, kept inside the grid.
+     */
+    int[] spanAt(float x, float y, int sx, int sy) {
+        int cx = cellW == 0 ? 0 : Math.round((x - getPaddingLeft()) / cellW - sx / 2f);
+        int cy = cellH == 0 ? 0 : Math.round((y - getPaddingTop()) / cellH - sy / 2f);
+        return new int[]{Math.max(0, Math.min(cols - sx, cx)), Math.max(0, Math.min(rows - sy, cy))};
+    }
+
     /** Cell under a point given in this view's own coordinates (clamped). */
     int[] cellAt(float x, float y) {
         int cx = cellW == 0 ? 0 : (int) ((x - getPaddingLeft()) / cellW);

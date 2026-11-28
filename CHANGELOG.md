@@ -5,7 +5,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 ## [Unreleased]
 
 ### Changed
-- Widget picker: widgets are grouped by app, each with its real preview, name, description and the size it takes on your grid (`2 × 2`). Tap an app to see its widgets, or search by app or widget name. Size chips on each card (up to four of the sizes the widget supports) choose the size it is added at.
+- Widget picker: widgets are grouped by app, each with its real preview, name, description and the size it takes on your grid (`2 × 2`). Tap an app to see its widgets, or search by app or widget name. Size chips on each card (up to four of the sizes the widget supports) choose the size it is added at. Hold a card and drag the widget where you want it on the home screen; an outline shows where it will land (red when the cells are taken). A tap starts the same placing, and TalkBack offers "Add to first free spot".
 
 ### Fixed
 - Placed widgets can be moved again: a long press on a widget's own buttons (a search bar, a clock face) lifted nothing and opened the widget's app instead.

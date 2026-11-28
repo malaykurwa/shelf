@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Widget picker card: the TalkBack action that adds a widget without dragging it. -->
+    <item name="action_add_free_spot" type="id" />
+</resources>

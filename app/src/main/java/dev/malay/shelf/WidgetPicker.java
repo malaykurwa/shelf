@@ -18,6 +18,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.animation.DecelerateInterpolator;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
@@ -34,19 +35,32 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.function.BiConsumer;
 
 /**
  * The widget picker: every installed widget grouped by app, each shown with its preview, name,
- * description and the sizes it can take on this grid. Pick a size chip, then tap the card to add it.
+ * description and the sizes it can take on this grid. Pick a size chip, then touch and hold a card
+ * and drag the widget where it should go on the home screen; a tap starts the same placing.
  */
 @SuppressLint("ViewConstructor") // built in code by LauncherActivity, never inflated
 final class WidgetPicker extends FrameLayout {
     private static final int PREVIEW_DP = 120;
+    static final String ADD_FREE_SPOT = "Add to first free spot";
 
     private final LauncherActivity host;
     private final View behind;
-    private final BiConsumer<AppWidgetProviderInfo, WidgetSpans.Span> onPick;
+    /** What the launcher does with a picked widget. */
+    interface Listener {
+        /** Start placing the widget by dragging: {@code held} when a finger is down on the card, else after a tap. */
+        void place(AppWidgetProviderInfo info, WidgetSpans.Span size, View preview, boolean held);
+
+        /** The accessibility path: add it at the first free spot. */
+        void addAtFreeSpot(AppWidgetProviderInfo info, WidgetSpans.Span size);
+    }
+
+    /** OPEN on screen; PARKED out of the way while a picked widget is being placed, ready to come back. */
+    private enum State { CLOSED, OPEN, PARKED }
+
+    private final Listener listener;
     private final LinearLayout top, list;
     private final ScrollView scroll;
     private final EditText field;
@@ -60,16 +74,16 @@ final class WidgetPicker extends FrameLayout {
     /** Cards are built the first time their app is expanded and kept while the picker is open. */
     private final HashMap<ComponentName, View> cards = new HashMap<>();
     private final HashMap<ComponentName, WidgetSpans.Span> chosen = new HashMap<>();
-    private boolean open;
+    private State state = State.CLOSED;
 
     private float downY;
     private boolean swipingDown, downInTop;
 
-    WidgetPicker(LauncherActivity host, View behind, BiConsumer<AppWidgetProviderInfo, WidgetSpans.Span> onPick) {
+    WidgetPicker(LauncherActivity host, View behind, Listener listener) {
         super(host);
         this.host = host;
         this.behind = behind;
-        this.onPick = onPick;
+        this.listener = listener;
         slop = ViewConfiguration.get(host).getScaledTouchSlop();
         swipeDist = U.dp(host, 72);
         TypedValue tv = new TypedValue();
@@ -129,7 +143,7 @@ final class WidgetPicker extends FrameLayout {
         });
     }
 
-    boolean isOpen() { return open; }
+    boolean isOpen() { return state == State.OPEN; }
 
     void applyInsets(int left, int topInset, int right, int bottom) {
         setPadding(left, topInset, right, 0);
@@ -137,13 +151,24 @@ final class WidgetPicker extends FrameLayout {
     }
 
     void open(List<WidgetCatalog.Entry<AppWidgetProviderInfo>> entries, int cellWpx, int cellHpx) {
-        if (open) return;
-        open = true;
+        if (state != State.CLOSED) return;
         all = entries;
         cellW = cellWpx;
         cellH = cellHpx;
+        state = State.OPEN;
         field.setText(""); // renders
         scroll.scrollTo(0, 0);
+        show();
+    }
+
+    /** Back after a placing that did not land: as it was, scroll position and open sections included. */
+    void unpark() {
+        if (state != State.PARKED) return;
+        state = State.OPEN;
+        show();
+    }
+
+    private void show() {
         setVisibility(VISIBLE);
         behind.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         setAlpha(0f);
@@ -152,15 +177,26 @@ final class WidgetPicker extends FrameLayout {
         behind.animate().alpha(0f).setDuration(220).start(); // the surface is translucent: no home icons through it
     }
 
+    /** Slides away so the home screen is free for placing, keeping everything for {@link #unpark}. */
+    private void park() {
+        state = State.PARKED;
+        hide();
+    }
+
     void close() {
-        if (!open) return;
-        open = false;
+        if (state == State.CLOSED) return;
+        state = State.CLOSED;
+        hide();
+    }
+
+    private void hide() {
         hideKeyboard();
         behind.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_AUTO);
         behind.animate().alpha(1f).setDuration(160).start();
-        animate().alpha(0f).translationY(U.dp(host, 40)).setDuration(160).withEndAction(() -> {
-            if (open) return;
+        animate().alpha(0f).translationY(getHeight()).setDuration(200).withEndAction(() -> {
+            if (state == State.OPEN) return;
             setVisibility(GONE);
+            if (state == State.PARKED) return;
             list.removeAllViews();
             cards.clear();
             chosen.clear();
@@ -179,7 +215,7 @@ final class WidgetPicker extends FrameLayout {
     // ---- sections ------------------------------------------------------------------------------
 
     private void render() {
-        if (!open || all == null) return;
+        if (state == State.CLOSED || all == null) return;
         list.removeAllViews();
         String q = field.getText().toString().trim();
         List<WidgetCatalog.Group<AppWidgetProviderInfo>> groups = WidgetCatalog.group(all, q);
@@ -306,8 +342,26 @@ final class WidgetPicker extends FrameLayout {
         }
         c.setContentDescription(e.label + ", " + chosen(e));
         c.setOnClickListener(v -> {
-            close();
-            onPick.accept(e.handle, chosen(e));
+            park();
+            listener.place(e.handle, chosen(e), well.getChildAt(0), false);
+        });
+        c.setOnLongClickListener(v -> {
+            park();
+            listener.place(e.handle, chosen(e), well.getChildAt(0), true);
+            return true;
+        });
+        c.setAccessibilityDelegate(new AccessibilityDelegate() {
+            @Override public void onInitializeAccessibilityNodeInfo(View v, AccessibilityNodeInfo info) {
+                super.onInitializeAccessibilityNodeInfo(v, info);
+                info.addAction(new AccessibilityNodeInfo.AccessibilityAction(R.id.action_add_free_spot, ADD_FREE_SPOT));
+            }
+
+            @Override public boolean performAccessibilityAction(View v, int action, android.os.Bundle args) {
+                if (action != R.id.action_add_free_spot) return super.performAccessibilityAction(v, action, args);
+                close();
+                listener.addAtFreeSpot(e.handle, chosen(e));
+                return true;
+            }
         });
         cards.put(e.handle.provider, c);
         return c;

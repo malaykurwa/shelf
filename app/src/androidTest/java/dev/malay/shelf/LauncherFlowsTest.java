@@ -7,6 +7,7 @@ import static org.junit.Assert.assertTrue;
 
 import android.graphics.Point;
 import android.graphics.Rect;
+import android.view.accessibility.AccessibilityNodeInfo;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -256,9 +257,22 @@ public class LauncherFlowsTest {
         // hold on the widget's own search box (it takes taps), then drag it two rows down
         Point from = new Point(before.centerX(), before.centerY());
         Point to = new Point(before.centerX(), before.centerY() + before.height());
-        d.swipe(new Point[]{from, from, to, to}, 150);
+        d.swipe(new Point[]{from, from, to, to}, 60);
         assertTrue("the drag did not open Chrome", d.wait(Until.hasObject(By.desc("Phone").pkg(PKG)), WAIT));
         assertTrue("widget moved down", topReaches("Chrome search", before.bottom - 4));
+        removeWidget("Chrome search");
+    }
+
+    @Test
+    public void pickedWidgetLandsWhereItIsDropped() throws IOException {
+        Rect card = findChromeSearchCard().getVisibleBounds();
+        Point from = new Point(card.centerX(), card.centerY());
+        Point to = new Point(d.getDisplayWidth() / 2, d.getDisplayHeight() * 2 / 3);
+        d.swipe(new Point[]{from, from, to, to}, 60); // hold the card, drag it over the home screen, let go
+        assertTrue("picker went away", d.wait(Until.gone(By.text("Widgets")), WAIT));
+        awaitHome();
+        Rect placed = find(By.desc("Chrome search")).getVisibleBounds();
+        assertTrue("the widget covers the drop point: " + placed, placed.contains(to.x, to.y));
         removeWidget("Chrome search");
     }
 
@@ -272,15 +286,34 @@ public class LauncherFlowsTest {
         assertNotNull("picker open", find(By.text("Search widgets")));
     }
 
-    /** Adds Chrome's search bar (no setup screen) through the picker and returns it on the home screen. */
+    /**
+     * Adds Chrome's search bar (no setup screen) through the picker card's TalkBack action "Add to
+     * first free spot", and returns it on the home screen.
+     */
     private UiObject2 addChromeSearchWidget() throws IOException {
-        d.executeShellCommand("appwidget grantbind --package " + PKG + " --user 0");
-        openWidgetPicker();
-        find(By.text("Search widgets")).setText("chrome search");
-        find(By.desc(Pattern.compile("Chrome search, \\d+ \u00D7 \\d+"))).click();
+        findChromeSearchCard();
+        assertTrue("the card offers adding without a drag", performCustomAction("Chrome search, ", "Add to first free spot"));
         assertTrue("picker closed", d.wait(Until.gone(By.text("Widgets")), WAIT));
         awaitHome(); // the page is rebuilt with the new widget
         return find(By.desc("Chrome search"));
+    }
+
+    private UiObject2 findChromeSearchCard() throws IOException {
+        d.executeShellCommand("appwidget grantbind --package " + PKG + " --user 0");
+        openWidgetPicker();
+        find(By.text("Search widgets")).setText("chrome search");
+        return find(By.desc(Pattern.compile("Chrome search, \\d+ \u00D7 \\d+")));
+    }
+
+    /** Runs the accessibility action labelled {@code label} on the node whose description starts with {@code desc}. */
+    private boolean performCustomAction(String desc, String label) {
+        AccessibilityNodeInfo root = InstrumentationRegistry.getInstrumentation().getUiAutomation().getRootInActiveWindow();
+        for (AccessibilityNodeInfo n : root.findAccessibilityNodeInfosByText(desc)) {
+            for (AccessibilityNodeInfo.AccessibilityAction a : n.getActionList()) {
+                if (label.contentEquals(a.getLabel() == null ? "" : a.getLabel())) return n.performAction(a.getId());
+            }
+        }
+        return false;
     }
 
     private void removeWidget(String desc) {
