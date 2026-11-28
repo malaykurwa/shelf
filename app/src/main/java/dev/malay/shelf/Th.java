@@ -46,6 +46,9 @@ final class Th {
     static int fill(Context c) { return dark(c) ? Color.argb(40, 255, 255, 255) : Color.argb(24, 0, 0, 0); }
 
     /** Dims the blurred home screen behind the pull-down search. */
+    /** Search's heavier frost: a milkier glass over a stronger blur than the long-press menu. */
+    static int frostHeavy(Context c) { return dark(c) ? Color.argb(46, 255, 255, 255) : Color.argb(120, 255, 255, 255); }
+
     static int scrim(Context c) { return dark(c) ? Color.argb(110, 0, 0, 0) : Color.argb(50, 0, 0, 0); }
 
     static int card(Context c) { return dark(c) ? Color.argb(236, 38, 42, 48) : Color.argb(244, 250, 250, 254); }

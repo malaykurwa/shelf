@@ -145,16 +145,6 @@ final class Apps {
         }
     }
 
-    /** Every app's shortcuts, pinned ones included (for search). Empty unless Shelf is the default home. */
-    ArrayList<ShortcutInfo> allShortcuts() {
-        try {
-            if (!la.hasShortcutHostPermission()) return new ArrayList<>();
-            return queryShortcuts(null, null, SHORTCUT_FLAGS | LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED);
-        } catch (Exception e) {
-            return new ArrayList<>();
-        }
-    }
-
     private ArrayList<ShortcutInfo> queryShortcuts(String pkg, ComponentName activity, int flags) {
         LauncherApps.ShortcutQuery q = new LauncherApps.ShortcutQuery();
         if (pkg != null) q.setPackage(pkg);

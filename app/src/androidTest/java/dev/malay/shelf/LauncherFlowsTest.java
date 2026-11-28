@@ -177,6 +177,16 @@ public class LauncherFlowsTest {
     }
 
     @Test
+    public void searchShowsFiveRowsByDefault() {
+        openSearch();
+        find(By.text(SEARCH_HINT)).setText("a"); // matches far more than 5 apps and settings
+        assertNotNull(find(By.textStartsWith("Search the web for")));
+        // Every row has a subtitle naming its kind. The Settings pill shares that text, so subtract it.
+        int rows = d.findObjects(By.text(java.util.regex.Pattern.compile("App|Settings|Web"))).size() - 1;
+        assertEquals("rows shown", 5, rows);
+    }
+
+    @Test
     public void gearButtonOpensAndroidSettings() {
         openSearch();
         find(By.desc("Android settings")).click();
@@ -215,7 +225,7 @@ public class LauncherFlowsTest {
 
     // ---- helpers ----
 
-    private static final String SEARCH_HINT = "Search apps, settings and files";
+    private static final String SEARCH_HINT = "Search apps and settings";
 
     private void openSearch() {
         awaitHome();

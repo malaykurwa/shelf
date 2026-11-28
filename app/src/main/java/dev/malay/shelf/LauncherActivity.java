@@ -75,7 +75,7 @@ public class LauncherActivity extends Activity {
     private boolean drawerOpen;
 
     // widgets
-    private static final int REQ_BIND = 71, REQ_CONFIGURE = 72, REQ_MEDIA = 74, REQ_CONTACTS = 75;
+    private static final int REQ_BIND = 71, REQ_CONFIGURE = 72, REQ_CONTACTS = 75;
     private AppWidgetHost widgetHost;
     private AppWidgetManager awm;
     private int pendingWidgetId = -1;
@@ -369,6 +369,8 @@ public class LauncherActivity extends Activity {
         final android.widget.SeekBar sbRows = slider(box, "Home rows", 4, 8, 1, rows, "");
         final android.widget.SeekBar sbDrawer = slider(box, "Drawer columns", 3, 7, 1, drawerCols, "");
         final android.widget.SeekBar sbIcon = slider(box, "Icon size", 70, 125, 5, Math.round(iconScale * 100), "%");
+        final android.widget.SeekBar sbResults = slider(box, "Search results", SpotlightView.ROWS_MIN, SpotlightView.ROWS_MAX, 1,
+                getSharedPreferences("prefs", MODE_PRIVATE).getInt(SpotlightView.ROWS_PREF, SpotlightView.ROWS_DEFAULT), "");
         final android.widget.CheckBox cbSearch = new android.widget.CheckBox(this);
         cbSearch.setText("Search bar at the bottom of the drawer");
         cbSearch.setTextColor(Th.text(this));
@@ -393,20 +395,20 @@ public class LauncherActivity extends Activity {
                 .setNegativeButton("Cancel", null)
                 .setNeutralButton("Defaults", new android.content.DialogInterface.OnClickListener() {
                     @Override public void onClick(android.content.DialogInterface d, int w) {
-                        applyLayoutSettings(5, 6, 5, 100, false);
+                        applyLayoutSettings(5, 6, 5, 100, false, SpotlightView.ROWS_DEFAULT);
                     }
                 })
                 .setPositiveButton("Apply", new android.content.DialogInterface.OnClickListener() {
                     @Override public void onClick(android.content.DialogInterface d, int w) {
                         applyLayoutSettings(sliderValue(sbCols), sliderValue(sbRows),
-                                sliderValue(sbDrawer), sliderValue(sbIcon), cbSearch.isChecked());
+                                sliderValue(sbDrawer), sliderValue(sbIcon), cbSearch.isChecked(), sliderValue(sbResults));
                     }
                 }).show();
     }
 
-    private void applyLayoutSettings(int c, int r, int dc, int pct, boolean searchBottom) {
+    private void applyLayoutSettings(int c, int r, int dc, int pct, boolean searchBottom, int searchRows) {
         getSharedPreferences("prefs", MODE_PRIVATE).edit().putInt("homeCols", c).putInt("homeRows", r)
-                .putInt("drawerCols", dc).putInt("iconPct", pct).apply();
+                .putInt("drawerCols", dc).putInt("iconPct", pct).putInt(SpotlightView.ROWS_PREF, searchRows).apply();
         cols = c;
         rows = r;
         dockCols = c;
@@ -932,21 +934,6 @@ public class LauncherActivity extends Activity {
         Toast.makeText(this, "Copied " + text, Toast.LENGTH_SHORT).show();
     }
 
-    /**
-     * Search's Files row: ask for photos, videos and music. Once Android stops showing the prompt
-     * (denied twice), open Shelf's app info so the user can still allow it there.
-     */
-    void requestMediaAccess() {
-        android.content.SharedPreferences sp = getSharedPreferences("prefs", MODE_PRIVATE);
-        if (sp.getBoolean("mediaAsked", false)
-                && !shouldShowRequestPermissionRationale(Search.Files.PERMISSIONS[0])) {
-            startSafely(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
-            return;
-        }
-        sp.edit().putBoolean("mediaAsked", true).apply();
-        requestPermissions(Search.Files.PERMISSIONS, REQ_MEDIA);
-    }
-
     /** "Search contacts" takes effect at once; turning it on asks for READ_CONTACTS if needed. */
     private void setContactSearch(boolean on) {
         getSharedPreferences("prefs", MODE_PRIVATE).edit().putBoolean(Search.Contacts.PREF, on).apply();
@@ -958,7 +945,6 @@ public class LauncherActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int req, String[] perms, int[] results) {
         super.onRequestPermissionsResult(req, perms, results);
-        if (req == REQ_MEDIA) spotlight.refresh();
         if (req == REQ_CONTACTS && !Search.Contacts.enabled(this)) {
             getSharedPreferences("prefs", MODE_PRIVATE).edit().putBoolean(Search.Contacts.PREF, false).apply();
             if (contactsBox != null) contactsBox.setChecked(false);

@@ -144,7 +144,7 @@ cmd_pulldown() {
   local try
   for try in 1 2; do
     adb shell input swipe $((w / 2)) $((h / 6)) $((w / 2)) $((h * 2 / 3)) 20
-    TIMEOUT=4 locate --text "Search apps, settings and files" >/dev/null && return 0
+    TIMEOUT=4 locate --text "Search apps and settings" >/dev/null && return 0
   done
   die "search did not open"
 }

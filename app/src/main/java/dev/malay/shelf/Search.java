@@ -7,7 +7,6 @@ import android.content.ContentUris;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.content.pm.ShortcutInfo;
 import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -26,13 +25,11 @@ import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.ContactsContract;
-import android.provider.MediaStore;
 import android.provider.Settings;
 
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.EnumMap;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -44,9 +41,8 @@ final class Search {
 
     /** What a result is. {@code remembered}: it goes into Recent. {@code closes}: running it closes the overlay. */
     enum Kind {
-        APP(true, true), CONTACT(true, true), SHORTCUT(true, true), SETTING(true, true), FILE(true, true),
-        WEB(true, true),
-        CALC(false, true), PERMISSION(false, false);
+        APP(true, true), CONTACT(true, true), SETTING(true, true), WEB(true, true),
+        CALC(false, true);
 
         final boolean remembered, closes;
 
@@ -77,7 +73,7 @@ final class Search {
     }
 
     enum Scope {
-        ALL("All"), APPS("Apps"), CONTACTS("Contacts"), SHORTCUTS("Shortcuts"), SETTINGS("Settings"), FILES("Files");
+        ALL("All"), APPS("Apps"), CONTACTS("Contacts"), SETTINGS("Settings");
 
         final String label;
 
@@ -106,9 +102,7 @@ final class Search {
         EnumMap<Scope, Source> m = new EnumMap<>(Scope.class);
         m.put(Scope.APPS, apps(h));
         if (Contacts.enabled(h)) m.put(Scope.CONTACTS, new Contacts(h));
-        m.put(Scope.SHORTCUTS, shortcuts(h));
         m.put(Scope.SETTINGS, settings(h));
-        m.put(Scope.FILES, new Files(h));
         return m;
     }
 
@@ -148,27 +142,6 @@ final class Search {
         };
     }
 
-    /** Loads every app's shortcuts now; icons load on first show. Empty unless Shelf is the default home. */
-    private static Source shortcuts(LauncherActivity h) {
-        ArrayList<ShortcutInfo> all = h.apps.allShortcuts();
-        HashMap<String, String> appLabel = new HashMap<>();
-        for (Apps.App a : h.apps.list) appLabel.putIfAbsent(a.cn.getPackageName(), a.label);
-        HashMap<String, Drawable> icons = new HashMap<>();
-        return q -> {
-            ArrayList<Item> out = new ArrayList<>();
-            for (ShortcutInfo si : all) {
-                String app = appLabel.getOrDefault(si.getPackage(), si.getPackage());
-                String title = String.valueOf(si.getShortLabel());
-                int s = Match.score(q, title, String.valueOf(si.getLongLabel()), app);
-                if (s <= 0) continue;
-                String key = "shortcut:" + si.getPackage() + "/" + si.getId();
-                out.add(new Item(Kind.SHORTCUT, key, title, app,
-                        () -> icons.computeIfAbsent(key, k -> h.apps.shortcutIcon(si)), s, () -> h.launchShortcut(si)));
-            }
-            return out;
-        };
-    }
-
     /** The catalog entries this phone can open, under the Settings app's icon. */
     private static Source settings(LauncherActivity h) {
         PackageManager pm = h.getPackageManager();
@@ -191,100 +164,6 @@ final class Search {
             }
             return out;
         };
-    }
-
-    /** Photos, videos and music by file name (MediaStore). Runs in All only once access is granted. */
-    static final class Files implements Source {
-        static final String[] PERMISSIONS = {
-                Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO,
-                Manifest.permission.READ_MEDIA_AUDIO};
-        /** Android 14 "Select photos": partial access, MediaStore returns only what the user picked. */
-        private static final String PARTIAL = "android.permission.READ_MEDIA_VISUAL_USER_SELECTED";
-        private static final int LIMIT = 30;
-        private static final String[] COLS = {
-                MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME,
-                MediaStore.MediaColumns.MIME_TYPE, MediaStore.MediaColumns.RELATIVE_PATH};
-        private static final Uri[] COLLECTIONS = {
-                MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL),
-                MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL),
-                MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)};
-
-        private final LauncherActivity h;
-
-        Files(LauncherActivity h) { this.h = h; }
-
-        static boolean granted(LauncherActivity h) {
-            if (h.checkSelfPermission(PARTIAL) == PackageManager.PERMISSION_GRANTED) return true;
-            for (String p : PERMISSIONS) if (h.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED) return true;
-            return false;
-        }
-
-        @Override public boolean silent() { return granted(h); }
-
-        @Override public List<Item> search(String q) {
-            ArrayList<Item> out = new ArrayList<>();
-            if (!granted(h)) {
-                out.add(new Item(Kind.PERMISSION, "permission:media", "Allow Shelf to find photos, videos and music",
-                        "Files", () -> glyph(h, R.drawable.ic_info), 1, h::requestMediaAccess));
-                return out;
-            }
-            String like = like(q);
-            for (Uri collection : COLLECTIONS) {
-                Bundle args = new Bundle();
-                args.putString(ContentResolver.QUERY_ARG_SQL_SELECTION,
-                        MediaStore.MediaColumns.DISPLAY_NAME + " LIKE ? ESCAPE '\\'");
-                args.putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, new String[]{like});
-                args.putStringArray(ContentResolver.QUERY_ARG_SORT_COLUMNS,
-                        new String[]{MediaStore.MediaColumns.DATE_MODIFIED});
-                args.putInt(ContentResolver.QUERY_ARG_SORT_DIRECTION, ContentResolver.QUERY_SORT_DIRECTION_DESCENDING);
-                args.putInt(ContentResolver.QUERY_ARG_LIMIT, LIMIT);
-                read(collection, args, q, out);
-            }
-            out.sort((a, b) -> Integer.compare(b.score, a.score));
-            return out.size() > LIMIT ? new ArrayList<>(out.subList(0, LIMIT)) : out;
-        }
-
-        @Override public Item find(String key) {
-            if (!key.startsWith("file:") || !granted(h)) return null;
-            ArrayList<Item> out = new ArrayList<>();
-            Uri uri = Uri.parse(key.substring("file:".length()));
-            read(uri, null, "", out);
-            return out.isEmpty() ? null : out.get(0);
-        }
-
-        /** Adds one item per row of {@code uri} (a collection, or one file). */
-        private void read(Uri uri, Bundle args, String q, ArrayList<Item> out) {
-            try (Cursor c = h.getContentResolver().query(uri, COLS, args, null)) {
-                if (c == null) return;
-                boolean single = args == null;
-                while (c.moveToNext()) {
-                    String name = c.getString(1), mime = c.getString(2), folder = c.getString(3);
-                    if (name == null) continue;
-                    Uri item = single ? uri : ContentUris.withAppendedId(uri, c.getLong(0));
-                    int s = Match.score(q, name);
-                    out.add(new Item(Kind.FILE, "file:" + item, name,
-                            folder == null || folder.isEmpty() ? "File" : stripSlash(folder),
-                            () -> glyph(h, iconFor(mime)), Math.max(s, 1), () -> open(item, mime)));
-                }
-            } catch (RuntimeException e) {
-                // a missing volume or a revoked grant: show what we have
-            }
-        }
-
-        private void open(Uri uri, String mime) {
-            h.startSafely(new Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime)
-                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
-        }
-
-        private static String stripSlash(String folder) {
-            return folder.endsWith("/") ? folder.substring(0, folder.length() - 1) : folder;
-        }
-
-        private static int iconFor(String mime) {
-            if (mime != null && mime.startsWith("video/")) return R.drawable.ic_movie;
-            if (mime != null && mime.startsWith("audio/")) return R.drawable.ic_music;
-            return R.drawable.ic_image;
-        }
     }
 
     /**

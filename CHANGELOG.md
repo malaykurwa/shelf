@@ -5,9 +5,9 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 ## [Unreleased]
 
 ### Added
-- Pull-down search: swipe down on the home screen to search apps, app shortcuts, system settings and your photos, videos and music from one field, with scope pills. It does sums (`12*7+3` shows `= 87`, Enter copies it), offers a web search, and with an empty field shows your recent picks. A gear button opens Android Settings, and a second swipe down opens the notification shade.
+- Pull-down search: swipe down on the home screen to search apps and system settings from one frosted field, with scope pills. It does sums (`12*7+3` shows `= 87`, Enter copies it) and offers a web search. With an empty field it shows your recent picks. It shows at most 5 rows; change that in Settings > Search results. A gear button opens Android Settings, and a second swipe down opens the notification shade.
 - Opt-in contacts search: turn on "Search contacts" in Settings to find people by name or number.
-- Search asks for photo, video and music access only when you open its Files scope, and for contacts access only when you turn contacts search on.
+- Search asks for contacts access only when you turn contacts search on.
 
 ### Changed
 - Licensed under GPL-3.0.

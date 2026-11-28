@@ -45,7 +45,11 @@ import java.util.List;
  */
 @SuppressLint("ViewConstructor") // built in code by LauncherActivity, never inflated
 final class SpotlightView extends FrameLayout {
-    private static final int MAX_ROWS = 40, RECENT_MAX = 8, RECENT_BOOST = 15;
+    private static final int RECENT_MAX = 10, RECENT_BOOST = 15;
+    /** Rows the panel shows at most (calculator and web rows included); set in Settings. */
+    static final String ROWS_PREF = "searchRows";
+    static final int ROWS_DEFAULT = 5, ROWS_MIN = 3, ROWS_MAX = 10;
+    private static final int BLUR_DP = 36;
     private static final String RECENT_PREF = "spotlightRecent";
 
     private final LauncherActivity host;
@@ -96,7 +100,7 @@ final class SpotlightView extends FrameLayout {
         fieldRow.addView(lens, new LinearLayout.LayoutParams(U.dp(host, 22), U.dp(host, 22)));
         field = new EditText(host);
         field.setBackground(null);
-        field.setHint("Search apps, settings and files");
+        field.setHint("Search apps and settings");
         field.setTextColor(Th.text(host));
         field.setHintTextColor(Th.textDim(host));
         field.setTextSize(18);
@@ -180,7 +184,7 @@ final class SpotlightView extends FrameLayout {
         tint.setColor(Th.glassTint(host));
         tint.setCornerRadius(r);
         GradientDrawable frost = new GradientDrawable();
-        frost.setColor(Th.frost(host));
+        frost.setColor(Th.frostHeavy(host));
         frost.setStroke(Math.max(1, U.dp(host, 1)), Th.stroke(host));
         frost.setCornerRadius(r);
         return new LayerDrawable(new Drawable[]{tint, frost});
@@ -202,7 +206,7 @@ final class SpotlightView extends FrameLayout {
         scope = Search.Scope.ALL;
         render();
         setVisibility(VISIBLE);
-        behind.setRenderEffect(RenderEffect.createBlurEffect(U.dp(host, 14), U.dp(host, 14), Shader.TileMode.CLAMP));
+        behind.setRenderEffect(RenderEffect.createBlurEffect(U.dp(host, BLUR_DP), U.dp(host, BLUR_DP), Shader.TileMode.CLAMP));
         behind.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         setAlpha(0f);
         animate().alpha(1f).setDuration(160).start();
@@ -231,8 +235,6 @@ final class SpotlightView extends FrameLayout {
         }).start();
     }
 
-    /** Re-run the search (after the media permission answer). */
-    void refresh() { render(); }
 
     // ---- results ---------------------------------------------------------------------------
 
@@ -264,7 +266,8 @@ final class SpotlightView extends FrameLayout {
         ArrayList<Search.Item> rows = new ArrayList<>();
         Double v = Calc.eval(q);
         if (v != null) rows.add(Search.calc(host, q, v));
-        rows.addAll(hits.subList(0, Math.min(hits.size(), MAX_ROWS - 2)));
+        int room = rowLimit() - rows.size() - (q.isEmpty() ? 0 : 1); // keep a slot for the web row
+        rows.addAll(hits.subList(0, Math.max(0, Math.min(hits.size(), room))));
         if (!q.isEmpty()) rows.add(Search.web(host, q));
         if (rows.isEmpty()) list.addView(label("No results", U.dp(host, 16)));
         for (Search.Item i : rows) addRow(i);
@@ -280,9 +283,12 @@ final class SpotlightView extends FrameLayout {
     /** Empty query: what you opened last. */
     private void renderStart(List<String> recent) {
         boolean header = false;
+        int shown = 0;
         for (String key : recent) {
+            if (shown == rowLimit()) break;
             Search.Item i = resolve(key);
             if (i == null) continue;
+            shown++;
             if (!header) list.addView(label("Recent", U.dp(host, 8)));
             header = true;
             addRow(i);
@@ -358,6 +364,10 @@ final class SpotlightView extends FrameLayout {
     // ---- recent ----------------------------------------------------------------------------
 
     private SharedPreferences prefs() { return host.getSharedPreferences("prefs", Context.MODE_PRIVATE); }
+
+    private int rowLimit() {
+        return Math.max(ROWS_MIN, Math.min(ROWS_MAX, prefs().getInt(ROWS_PREF, ROWS_DEFAULT)));
+    }
 
     private List<String> recentKeys() {
         String s = prefs().getString(RECENT_PREF, "");

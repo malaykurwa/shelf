@@ -80,6 +80,6 @@ The release key and its passwords live in `~/.config/shelf/`. Every update must 
 ## Do not
 
 - Commit signing keys (`*.jks`, `*.keystore`), `release.env` or APKs.
-- Add permissions beyond `QUERY_ALL_PACKAGES`, `REQUEST_DELETE_PACKAGES`, `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`, `READ_MEDIA_AUDIO` and `READ_CONTACTS` without asking. Never add `READ_SMS`: Google Play rejects it.
+- Add permissions beyond `QUERY_ALL_PACKAGES`, `REQUEST_DELETE_PACKAGES`, `EXPAND_STATUS_BAR` and `READ_CONTACTS` without asking. Never add `READ_SMS`: Google Play rejects it.
 - Install a debug build over the owner's release install. The signatures differ, so Android refuses the update, and uninstalling first erases the owner's layout.
 - Reintroduce the old names (Nook, `dev.malay.nook`) or the old icon.
