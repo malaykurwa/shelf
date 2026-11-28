@@ -164,7 +164,7 @@ Pass = the **Expected** column happens and nothing crashes (no `AndroidRuntime` 
 ### E. Widgets
 | # | Step | Expected |
 |---|---|---|
-| E1 | Long-press empty home space → Widgets | Picker sheet: one section per app (A-Z, "N widgets"); tapping a header shows cards with the widget's real preview, name, size (`2 × 2`), "Resizable" tag and description; search narrows to matching apps and widgets; Back, Home or a swipe down on the title closes it |
+| E1 | Long-press empty home space → Widgets | Picker sheet: one section per app (A-Z, "N widgets"); tapping a header shows cards with the widget's real preview, name, "Resizable" tag, size chips (up to 4, default selected) and description; a chip picks the size it is added at; search narrows to matching apps and widgets; Back, Home or a swipe down on the title closes it |
 | E2 | Pick the Weather/Clock widget (first time) | Android asks to allow Shelf to show it; after Allow the widget appears at its default size |
 | E3 | Pick a widget with a setup screen | Setup screen opens; after finishing, widget appears; Back from setup adds nothing |
 | E4 | Widget on a full page | Moves to the next page that has room (or a new page) |

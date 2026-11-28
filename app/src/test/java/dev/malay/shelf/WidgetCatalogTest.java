@@ -11,7 +11,8 @@ import java.util.List;
 /** The widget picker's model: grouping by app, order, and what a search keeps. */
 public class WidgetCatalogTest {
     private static WidgetCatalog.Entry<String> e(String pkg, String app, String label, String desc, int x, int y) {
-        return new WidgetCatalog.Entry<>(pkg, app, label, desc, x, y, true, pkg + "/" + label);
+        WidgetSpans.Span size = new WidgetSpans.Span(x, y);
+        return new WidgetCatalog.Entry<>(pkg, app, label, desc, size, List.of(size), true, pkg + "/" + label);
     }
 
     private static final List<WidgetCatalog.Entry<String>> ALL = List.of(
@@ -52,7 +53,7 @@ public class WidgetCatalogTest {
 
     @Test
     public void sizeReadsWidthTimesHeight() {
-        assertEquals("3 \u00D7 2", ALL.get(2).size());
+        assertEquals("3 \u00D7 2", ALL.get(2).size.toString());
         assertEquals("", ALL.get(3).description); // a missing description reads as empty
     }
 

@@ -86,6 +86,18 @@ public class StoreChecks {
         check(w.placeWidget(wg2, 0, 5, 6) && wg2.page == 1, "widget that doesn't fit spills to a new page");
         check(!w.resizeWidget(wg, 4, 3, 5, 6) || w.at(Item.DESKTOP, 0, 0, 2, ap) == wg, "resize only into free cells");
         check(w.resizeWidget(wg, 5, 2, 5, 6) && wg.spanX == 5, "resize wider into free cells");
+        // placing a new widget at a chosen spot
+        Store.Spot spot = w.freeSpot(null, 0, 2, 2, 5, 6);
+        check(spot != null && spot.page == 0 && w.areaFree(null, 0, spot.x, spot.y, 2, 2, 5, 6), "freeSpot finds a free 2x2 area on the page");
+        Item wg3 = w.newWidget(new ComponentName("pkg.notes", "Widget"), 9, 1, 1);
+        check(w.placeWidgetAt(wg3, new Store.Spot(0, 3, 4, 2, 2), 5, 6) && wg3.x == 3 && wg3.y == 4 && wg3.spanX == 2 && wg3.spanY == 2,
+                "a widget lands exactly at the chosen spot, at the chosen size");
+        Item wg4 = w.newWidget(new ComponentName("pkg.notes", "Widget"), 10, 2, 2);
+        check(!w.placeWidgetAt(wg4, new Store.Spot(0, 4, 4, 2, 2), 5, 6) && !w.items.contains(wg4), "a taken or off-grid spot is refused and adds nothing");
+        check(w.freeSpot(null, 0, 6, 1, 5, 6) == null, "no spot for a widget wider than the grid");
+        Store.Spot rt = Store.Spot.parse(new Store.Spot(2, 1, 3, 4, 2).flatten());
+        check(rt != null && rt.page == 2 && rt.x == 1 && rt.y == 3 && rt.spanX == 4 && rt.spanY == 2, "a spot survives flatten/parse");
+        check(Store.Spot.parse("1,2") == null && Store.Spot.parse(null) == null && Store.Spot.parse("a,b,c,d,e") == null, "a bad spot string reads as none");
         // persistence round-trip of span/widget id
         try {
             org.json.JSONObject o = wg.toJson();

@@ -188,24 +188,67 @@ final class Store {
         return true;
     }
 
-    /** Puts a widget on the first page (starting at {@code page}) that has room; false if none. */
-    boolean placeWidget(Item w, int page, int cols, int rows) {
+    /** Where a widget goes: a page, its top-left cell and its size in cells. */
+    static final class Spot {
+        final int page, x, y, spanX, spanY;
+
+        Spot(int page, int x, int y, int spanX, int spanY) {
+            this.page = page;
+            this.x = x;
+            this.y = y;
+            this.spanX = spanX;
+            this.spanY = spanY;
+        }
+
+        /** "page,x,y,spanX,spanY", read back by {@link #parse}. */
+        String flatten() { return page + "," + x + "," + y + "," + spanX + "," + spanY; }
+
+        static Spot parse(String s) {
+            if (s == null) return null;
+            String[] p = s.split(",");
+            if (p.length != 5) return null;
+            try {
+                return new Spot(Integer.parseInt(p[0]), Integer.parseInt(p[1]), Integer.parseInt(p[2]),
+                        Integer.parseInt(p[3]), Integer.parseInt(p[4]));
+            } catch (NumberFormatException e) {
+                return null;
+            }
+        }
+    }
+
+    /**
+     * The first free area of {@code sx} by {@code sy} cells, row by row, on {@code page}, then the
+     * other pages, then a new page; null if it is larger than the grid. {@code ignore} does not block.
+     */
+    Spot freeSpot(Item ignore, int page, int sx, int sy, int cols, int rows) {
         int pages = pageCount();
         ArrayList<Integer> order = new ArrayList<>();
         order.add(page);
         for (int p = 0; p <= pages; p++) if (p != page) order.add(p);
         for (int p : order) {
-            for (int y = 0; y + w.spanY <= rows; y++) {
-                for (int x = 0; x + w.spanX <= cols; x++) {
-                    if (areaFree(w, p, x, y, w.spanX, w.spanY, cols, rows)) {
-                        moveTo(w, Item.DESKTOP, p, x, y);
-                        if (!items.contains(w)) items.add(w);
-                        return true;
-                    }
+            for (int y = 0; y + sy <= rows; y++) {
+                for (int x = 0; x + sx <= cols; x++) {
+                    if (areaFree(ignore, p, x, y, sx, sy, cols, rows)) return new Spot(p, x, y, sx, sy);
                 }
             }
         }
-        return false;
+        return null;
+    }
+
+    /** Puts a widget on the first page (starting at {@code page}) that has room; false if none. */
+    boolean placeWidget(Item w, int page, int cols, int rows) {
+        Spot s = freeSpot(w, page, w.spanX, w.spanY, cols, rows);
+        return s != null && placeWidgetAt(w, s, cols, rows);
+    }
+
+    /** Puts a widget exactly at {@code s} (taking its size); false, and nothing changes, if the area is not free. */
+    boolean placeWidgetAt(Item w, Spot s, int cols, int rows) {
+        if (!areaFree(w, s.page, s.x, s.y, s.spanX, s.spanY, cols, rows)) return false;
+        w.spanX = s.spanX;
+        w.spanY = s.spanY;
+        moveTo(w, Item.DESKTOP, s.page, s.x, s.y);
+        if (!items.contains(w)) items.add(w);
+        return true;
     }
 
     /** Resize in place if the new area is free. */

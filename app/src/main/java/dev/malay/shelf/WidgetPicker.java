@@ -30,14 +30,15 @@ import android.widget.RemoteViews;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.function.Consumer;
+import java.util.function.BiConsumer;
 
 /**
  * The widget picker: every installed widget grouped by app, each shown with its preview, name,
- * description and the size it takes on this grid. Tap a card to add that widget.
+ * description and the sizes it can take on this grid. Pick a size chip, then tap the card to add it.
  */
 @SuppressLint("ViewConstructor") // built in code by LauncherActivity, never inflated
 final class WidgetPicker extends FrameLayout {
@@ -45,7 +46,7 @@ final class WidgetPicker extends FrameLayout {
 
     private final LauncherActivity host;
     private final View behind;
-    private final Consumer<AppWidgetProviderInfo> onPick;
+    private final BiConsumer<AppWidgetProviderInfo, WidgetSpans.Span> onPick;
     private final LinearLayout top, list;
     private final ScrollView scroll;
     private final EditText field;
@@ -58,12 +59,13 @@ final class WidgetPicker extends FrameLayout {
     private final HashMap<String, Drawable> appIcons = new HashMap<>();
     /** Cards are built the first time their app is expanded and kept while the picker is open. */
     private final HashMap<ComponentName, View> cards = new HashMap<>();
+    private final HashMap<ComponentName, WidgetSpans.Span> chosen = new HashMap<>();
     private boolean open;
 
     private float downY;
     private boolean swipingDown, downInTop;
 
-    WidgetPicker(LauncherActivity host, View behind, Consumer<AppWidgetProviderInfo> onPick) {
+    WidgetPicker(LauncherActivity host, View behind, BiConsumer<AppWidgetProviderInfo, WidgetSpans.Span> onPick) {
         super(host);
         this.host = host;
         this.behind = behind;
@@ -161,6 +163,7 @@ final class WidgetPicker extends FrameLayout {
             setVisibility(GONE);
             list.removeAllViews();
             cards.clear();
+            chosen.clear();
             appIcons.clear();
             expanded.clear();
             all = null;
@@ -247,9 +250,11 @@ final class WidgetPicker extends FrameLayout {
         View cached = cards.get(e.handle.provider);
         if (cached != null) return cached;
         int previewH = U.dp(host, PREVIEW_DP);
-        int naturalW = cellW * e.spanX, naturalH = cellH * e.spanY;
-        // as wide as the widget's shape at the preview height, within sensible bounds
+        int naturalW = cellW * e.size.x, naturalH = cellH * e.size.y;
+        // as wide as the widget's shape at the preview height, within sensible bounds, and wide
+        // enough for its size chips
         int w = Math.max(U.dp(host, 136), Math.min(U.dp(host, 280), Math.round(previewH * naturalW / (float) naturalH)));
+        w = Math.max(w, e.sizes.size() * U.dp(host, 50));
 
         LinearLayout c = new LinearLayout(host);
         c.setOrientation(LinearLayout.VERTICAL);
@@ -263,31 +268,65 @@ final class WidgetPicker extends FrameLayout {
         well.addView(preview(e, naturalW, naturalH), new LayoutParams(-1, -1));
         c.addView(well, new LinearLayout.LayoutParams(w, previewH));
 
-        TextView name = text(e.label, 14, Th.text(host), 1);
-        name.setPadding(U.dp(host, 2), U.dp(host, 8), 0, 0);
-        c.addView(name, new LinearLayout.LayoutParams(w, -2));
-        LinearLayout tags = new LinearLayout(host);
-        tags.setPadding(0, U.dp(host, 4), 0, 0);
-        tags.addView(chip(e.size(), true));
+        LinearLayout title = new LinearLayout(host);
+        title.setGravity(Gravity.CENTER_VERTICAL);
+        title.setPadding(U.dp(host, 2), U.dp(host, 8), 0, 0);
+        title.addView(text(e.label, 14, Th.text(host), 1), new LinearLayout.LayoutParams(0, -2, 1f));
         if (e.resizable) {
-            View r = chip("Resizable", false);
-            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-2, -2);
-            rlp.leftMargin = U.dp(host, 6);
-            tags.addView(r, rlp);
+            TextView r = text("Resizable", 11, Th.textDim(host), 1);
+            r.setPadding(U.dp(host, 6), U.dp(host, 1), U.dp(host, 6), U.dp(host, 1));
+            r.setBackground(round(Th.fill(host), 8));
+            title.addView(r);
         }
-        c.addView(tags);
+        c.addView(title, new LinearLayout.LayoutParams(w, -2));
+
+        LinearLayout chips = new LinearLayout(host);
+        chips.setPadding(0, U.dp(host, 6), 0, 0);
+        ArrayList<TextView> all = new ArrayList<>();
+        for (WidgetSpans.Span sz : e.sizes) {
+            TextView t = text(sz.toString(), 12, Th.text(host), 1);
+            t.setGravity(Gravity.CENTER);
+            t.setPadding(U.dp(host, 8), U.dp(host, 4), U.dp(host, 8), U.dp(host, 4));
+            t.setOnClickListener(v -> {
+                chosen.put(e.handle.provider, sz);
+                markChips(all, e.sizes, sz);
+                c.setContentDescription(e.label + ", " + sz);
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+            lp.rightMargin = U.dp(host, 6);
+            chips.addView(t, lp);
+            all.add(t);
+        }
+        markChips(all, e.sizes, chosen(e));
+        c.addView(chips);
         if (!e.description.isEmpty()) {
             TextView d = text(e.description, 12, Th.textDim(host), 2);
             d.setPadding(U.dp(host, 2), U.dp(host, 6), 0, 0);
             c.addView(d, new LinearLayout.LayoutParams(w, -2));
         }
-        c.setContentDescription(e.label + ", " + e.size());
+        c.setContentDescription(e.label + ", " + chosen(e));
         c.setOnClickListener(v -> {
             close();
-            onPick.accept(e.handle);
+            onPick.accept(e.handle, chosen(e));
         });
         cards.put(e.handle.provider, c);
         return c;
+    }
+
+    /** The size picked on this card, else the default. */
+    private WidgetSpans.Span chosen(WidgetCatalog.Entry<AppWidgetProviderInfo> e) {
+        WidgetSpans.Span s = chosen.get(e.handle.provider);
+        return s != null ? s : e.size;
+    }
+
+    private void markChips(List<TextView> views, List<WidgetSpans.Span> sizes, WidgetSpans.Span on) {
+        for (int i = 0; i < views.size(); i++) {
+            TextView t = views.get(i);
+            boolean sel = sizes.get(i).equals(on);
+            t.setSelected(sel);
+            t.setTypeface(Typeface.create(sel ? "sans-serif-medium" : "sans-serif", Typeface.NORMAL));
+            t.setBackground(round(sel ? Th.withAlpha(Th.accent(host), 120) : Th.fill(host), 10));
+        }
     }
 
     /**
@@ -414,14 +453,6 @@ final class WidgetPicker extends FrameLayout {
         t.setTextColor(color);
         t.setMaxLines(lines);
         t.setEllipsize(TextUtils.TruncateAt.END);
-        return t;
-    }
-
-    private TextView chip(String s, boolean strong) {
-        TextView t = text(s, 12, strong ? Th.text(host) : Th.textDim(host), 1);
-        if (strong) t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        t.setPadding(U.dp(host, 8), U.dp(host, 2), U.dp(host, 8), U.dp(host, 2));
-        t.setBackground(round(strong ? Th.withAlpha(Th.accent(host), 60) : Th.fill(host), 10));
         return t;
     }
 

@@ -10,28 +10,27 @@ import java.util.Map;
 final class WidgetCatalog {
     private WidgetCatalog() {}
 
-    /** One widget an app offers. {@code spanX} by {@code spanY} is the size it takes on this grid. */
+    /** One widget an app offers, with the size it is added at and the sizes it can be added at. */
     static final class Entry<H> {
         final String pkg, appLabel, label, description;
-        final int spanX, spanY;
+        final WidgetSpans.Span size;
+        /** Smallest first; holds {@link #size}. One entry for a widget that cannot be resized. */
+        final List<WidgetSpans.Span> sizes;
         final boolean resizable;
         /** Back to the provider, for the preview and for adding it. */
         final H handle;
 
         Entry(String pkg, String appLabel, String label, String description,
-              int spanX, int spanY, boolean resizable, H handle) {
+              WidgetSpans.Span size, List<WidgetSpans.Span> sizes, boolean resizable, H handle) {
             this.pkg = pkg;
             this.appLabel = appLabel;
             this.label = label;
             this.description = description == null ? "" : description;
-            this.spanX = spanX;
-            this.spanY = spanY;
+            this.size = size;
+            this.sizes = sizes;
             this.resizable = resizable;
             this.handle = handle;
         }
-
-        /** "2 × 2". */
-        String size() { return spanX + " \u00D7 " + spanY; }
     }
 
     static final class Group<H> {
@@ -64,7 +63,7 @@ final class WidgetCatalog {
             ArrayList<Entry<H>> kept = new ArrayList<>();
             for (Entry<H> e : entries) if (appHit || matches(q, e)) kept.add(e);
             if (kept.isEmpty()) continue;
-            kept.sort(Comparator.<Entry<H>>comparingInt(e -> e.spanX * e.spanY)
+            kept.sort(Comparator.<Entry<H>>comparingInt(e -> e.size.area())
                     .thenComparing(e -> e.label, String.CASE_INSENSITIVE_ORDER));
             out.add(new Group<>(entries.get(0).pkg, appLabel, kept));
         }

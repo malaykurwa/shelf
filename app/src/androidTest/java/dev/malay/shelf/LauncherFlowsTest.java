@@ -231,7 +231,14 @@ public class LauncherFlowsTest {
         assertNotNull("Calendar is listed", find(By.text("Calendar")));
 
         find(By.text("Clock")).click(); // the Clock app's section opens
-        assertNotNull("a card shows its size", find(By.text(Pattern.compile("\\d+ \u00D7 \\d+"))));
+        Pattern size = Pattern.compile("\\d+ \u00D7 \\d+");
+        UiObject2 card = find(By.desc(Pattern.compile("Analog, \\d+ \u00D7 \\d+")));
+        assertNotNull("the default size chip is selected", card.findObject(By.text(size).selected(true)));
+        UiObject2 other = card.findObject(By.text(size).selected(false)); // the clock is resizable
+        assertNotNull("Analog offers other sizes", other);
+        String picked = other.getText();
+        other.click();
+        assertTrue("the card now adds at the picked size", d.wait(Until.hasObject(By.desc("Analog, " + picked)), WAIT));
 
         find(By.text("Search widgets")).setText("stopw");
         assertNotNull("Stopwatch matches", find(By.text("Stopwatch")));

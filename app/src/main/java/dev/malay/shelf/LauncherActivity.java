@@ -82,6 +82,7 @@ public class LauncherActivity extends Activity {
     private AppWidgetManager awm;
     private int pendingWidgetId = -1;
     private AppWidgetProviderInfo pendingInfo;
+    private Store.Spot pendingSpot;
 
     // drag state
     private boolean dragging, dragExtraPage, mergeReady;
@@ -573,7 +574,7 @@ public class LauncherActivity extends Activity {
         spotlight = new SpotlightView(this, home);
         root.addView(spotlight, new FrameLayout.LayoutParams(-1, -1));
 
-        widgetPicker = new WidgetPicker(this, home, this::startAddWidget);
+        widgetPicker = new WidgetPicker(this, home, this::addWidgetAtFreeSpot);
         root.addView(widgetPicker, new FrameLayout.LayoutParams(-1, -1));
 
         // outline that shows where a dragged widget will land
@@ -1038,8 +1039,9 @@ public class LauncherActivity extends Activity {
             });
             CharSequence desc = info.loadDescription(this);
             int[] sp = spansFor(info);
+            WidgetSpans.Span def = new WidgetSpans.Span(sp[0], sp[1]);
             all.add(new WidgetCatalog.Entry<>(pkg, app, info.loadLabel(pm), desc == null ? "" : desc.toString(),
-                    sp[0], sp[1], info.resizeMode != AppWidgetProviderInfo.RESIZE_NONE, info));
+                    def, WidgetSpans.choices(spanRange(info), def), info.resizeMode != AppWidgetProviderInfo.RESIZE_NONE, info));
         }
         if (all.isEmpty()) {
             Toast.makeText(this, "No widgets available", Toast.LENGTH_SHORT).show();
@@ -1049,11 +1051,40 @@ public class LauncherActivity extends Activity {
         widgetPicker.open(all, Math.round(cellWidthDp() * d), Math.round(cellHeightDp() * d));
     }
 
-    private void startAddWidget(AppWidgetProviderInfo info) {
+    /**
+     * The sizes a widget can take on this grid: from its minimum resize size (else its minimum
+     * size) to its maximum resize size (else the grid), only along the axes it resizes in.
+     */
+    private WidgetSpans.Range spanRange(AppWidgetProviderInfo info) {
+        int[] def = spansFor(info);
+        float d = getResources().getDisplayMetrics().density, cw = cellWidthDp(), ch = cellHeightDp();
+        boolean rx = (info.resizeMode & AppWidgetProviderInfo.RESIZE_HORIZONTAL) != 0;
+        boolean ry = (info.resizeMode & AppWidgetProviderInfo.RESIZE_VERTICAL) != 0;
+        int minX = rx ? WidgetSpans.cells((info.minResizeWidth > 0 ? info.minResizeWidth : info.minWidth) / d, cw) : def[0];
+        int minY = ry ? WidgetSpans.cells((info.minResizeHeight > 0 ? info.minResizeHeight : info.minHeight) / d, ch) : def[1];
+        int maxX = !rx ? def[0] : info.maxResizeWidth > 0 ? WidgetSpans.cells(info.maxResizeWidth / d, cw) : cols;
+        int maxY = !ry ? def[1] : info.maxResizeHeight > 0 ? WidgetSpans.cells(info.maxResizeHeight / d, ch) : rows;
+        return WidgetSpans.range(new WidgetSpans.Span(def[0], def[1]), new WidgetSpans.Span(minX, minY),
+                new WidgetSpans.Span(maxX, maxY), cols, rows);
+    }
+
+    /** Picker: add the widget at this size in the first free spot, starting on the current page. */
+    private void addWidgetAtFreeSpot(AppWidgetProviderInfo info, WidgetSpans.Span size) {
+        Store.Spot spot = store.freeSpot(null, pager.getCurrentPage(), size.x, size.y, cols, rows);
+        if (spot == null) {
+            Toast.makeText(this, "No room on the home screen", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        startAddWidget(info, spot);
+    }
+
+    /** Binds the widget (asking the user the first time), runs its setup screen if any, then puts it at {@code spot}. */
+    private void startAddWidget(AppWidgetProviderInfo info, Store.Spot spot) {
         pendingInfo = info;
+        pendingSpot = spot;
         pendingWidgetId = widgetHost.allocateAppWidgetId();
         getSharedPreferences("prefs", MODE_PRIVATE).edit().putInt("pendW", pendingWidgetId)
-                .putString("pendP", info.provider.flattenToString()).apply();
+                .putString("pendP", info.provider.flattenToString()).putString("pendS", spot.flatten()).apply();
         boolean bound = false;
         try {
             bound = awm.bindAppWidgetIdIfAllowed(pendingWidgetId, info.provider);
@@ -1092,29 +1123,34 @@ public class LauncherActivity extends Activity {
         android.content.SharedPreferences sp = getSharedPreferences("prefs", MODE_PRIVATE);
         int id = sp.getInt("pendW", -1);
         String prov = sp.getString("pendP", null);
+        Store.Spot spot = Store.Spot.parse(sp.getString("pendS", null));
         if (id < 0 || prov == null || pendingWidgetId >= 0) return;
         android.content.ComponentName cn = android.content.ComponentName.unflattenFromString(prov);
-        for (AppWidgetProviderInfo i : awm.getInstalledProviders()) {
-            if (i.provider.equals(cn)) {
-                pendingInfo = i;
-                pendingWidgetId = id;
-                return;
+        if (spot != null) {
+            for (AppWidgetProviderInfo i : awm.getInstalledProviders()) {
+                if (i.provider.equals(cn)) {
+                    pendingInfo = i;
+                    pendingWidgetId = id;
+                    pendingSpot = spot;
+                    return;
+                }
             }
         }
-        sp.edit().remove("pendW").remove("pendP").apply();
+        widgetHost.deleteAppWidgetId(id);
+        sp.edit().remove("pendW").remove("pendP").remove("pendS").apply();
     }
 
     private void addPendingWidget() {
-        if (pendingInfo == null || pendingWidgetId < 0) return;
-        int[] sp = spansFor(pendingInfo);
-        Item w = store.newWidget(pendingInfo.provider, pendingWidgetId, sp[0], sp[1]);
-        if (!store.placeWidget(w, pager.getCurrentPage(), cols, rows)) {
-            cancelPendingWidget("No room on the home screen");
+        if (pendingInfo == null || pendingWidgetId < 0 || pendingSpot == null) return;
+        Item w = store.newWidget(pendingInfo.provider, pendingWidgetId, pendingSpot.spanX, pendingSpot.spanY);
+        if (!store.placeWidgetAt(w, pendingSpot, cols, rows)) {
+            cancelPendingWidget("No room there");
             return;
         }
         pendingInfo = null;
+        pendingSpot = null;
         pendingWidgetId = -1;
-        getSharedPreferences("prefs", MODE_PRIVATE).edit().remove("pendW").remove("pendP").apply();
+        getSharedPreferences("prefs", MODE_PRIVATE).edit().remove("pendW").remove("pendP").remove("pendS").apply();
         store.normalize();
         store.save();
         rebind();
@@ -1125,8 +1161,9 @@ public class LauncherActivity extends Activity {
     private void cancelPendingWidget(String msg) {
         if (pendingWidgetId >= 0) widgetHost.deleteAppWidgetId(pendingWidgetId);
         pendingInfo = null;
+        pendingSpot = null;
         pendingWidgetId = -1;
-        getSharedPreferences("prefs", MODE_PRIVATE).edit().remove("pendW").remove("pendP").apply();
+        getSharedPreferences("prefs", MODE_PRIVATE).edit().remove("pendW").remove("pendP").remove("pendS").apply();
         if (msg != null) Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
     }
 
