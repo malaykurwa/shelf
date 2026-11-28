@@ -221,6 +221,8 @@ cmd_check() {
   [ $rc = 0 ] || { echo "check: FAIL"; return 1; }
   step launch cmd_launch --no-build || { echo "check: FAIL"; return 1; }
   if [ $fast = 0 ]; then
+    # The UI tests need the default layout: widgets or folders left by manual driving block their drops.
+    adb shell pm clear $PKG >/dev/null
     step ui-tests bash -c "cd '$ROOT' && ./gradlew --console=plain connectedDebugAndroidTest" || rc=1
     # connectedDebugAndroidTest uninstalls the app when it ends: put it back as home.
     step relaunch cmd_launch --no-build || rc=1

@@ -17,7 +17,7 @@ S=.claude/skills/verify-shelf/scripts/control-shelf    # from the repo root
    - `gradle`: `assembleDebug lintDebug testDebugUnitTest` (build, lint gate, layout-model checks).
    - `uitree-tests`: unit tests for this skill's parser.
    - `launch`: boots the `shelf-api36` emulator if no device is attached, installs the debug build, sets Shelf as home.
-   - `ui-tests`: `connectedDebugAndroidTest` (`app/src/androidTest/.../LauncherFlowsTest.java`).
+   - `ui-tests`: clears Shelf's data, then runs `connectedDebugAndroidTest` (`app/src/androidTest/.../LauncherFlowsTest.java`) on the default layout.
    - `relaunch`: reinstalls the app, because the UI test run uninstalls it when it ends.
    - `smoke`: home, drawer, search, Back, a screenshot, and a crash scan.
 2. Use `$S check --fast` while you iterate. It skips `ui-tests` (about 90 s). Run the full `check` before you report done.
