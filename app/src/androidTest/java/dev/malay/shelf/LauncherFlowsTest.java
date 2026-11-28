@@ -177,6 +177,28 @@ public class LauncherFlowsTest {
     }
 
     @Test
+    public void gearButtonOpensAndroidSettings() {
+        openSearch();
+        find(By.desc("Android settings")).click();
+        assertTrue("Settings app in front", d.wait(Until.hasObject(By.pkg("com.android.settings").depth(0)), WAIT));
+    }
+
+    @Test
+    public void secondSwipeDownOpensNotificationShade() throws IOException {
+        openSearch();
+        int w = d.getDisplayWidth(), h = d.getDisplayHeight();
+        d.swipe(w / 2, h / 5, w / 2, h / 2, 20); // on the panel, above the keyboard
+        assertTrue("search closed", d.wait(Until.gone(By.text(SEARCH_HINT)), WAIT));
+        long end = System.currentTimeMillis() + WAIT;
+        boolean shade = false;
+        while (!shade && System.currentTimeMillis() < end) {
+            shade = d.executeShellCommand("dumpsys window").matches("(?s).*mCurrentFocus=\\S+ \\S+ NotificationShade.*");
+        }
+        d.executeShellCommand("cmd statusbar collapse");
+        assertTrue("notification shade has focus", shade);
+    }
+
+    @Test
     public void contactsPillIsAbsentWhileTheSettingIsOff() {
         Point p = new Point(d.getDisplayWidth() / 2, d.getDisplayHeight() / 2);
         d.swipe(p.x, p.y, p.x, p.y, 200); // ~1 s hold on empty space

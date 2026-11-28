@@ -10,8 +10,6 @@ import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
-import android.hardware.camera2.CameraCharacteristics;
-import android.hardware.camera2.CameraManager;
 import android.provider.Settings;
 import android.text.Editable;
 import android.text.InputType;
@@ -35,7 +33,6 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -44,7 +41,7 @@ import java.util.List;
 
 /**
  * Pull-down search: a frosted panel at the top with one field, scope pills and ranked results,
- * over the blurred home screen. With no query it shows Recent and Quick toggles.
+ * over the blurred home screen. With no query it shows Recent.
  */
 @SuppressLint("ViewConstructor") // built in code by LauncherActivity, never inflated
 final class SpotlightView extends FrameLayout {
@@ -65,18 +62,10 @@ final class SpotlightView extends FrameLayout {
     private boolean open;
 
     private float downX, downY;
-    private boolean swipeAllowed, swipingUp;
+    private boolean upAllowed, downAllowed;
+    /** -1 while swiping up, +1 while swiping down, 0 otherwise. */
+    private int swipeDir;
 
-    private CameraManager cameras;
-    private String torchId;
-    private boolean torchOn;
-    private final CameraManager.TorchCallback torchWatch = new CameraManager.TorchCallback() {
-        @Override public void onTorchModeChanged(String id, boolean on) {
-            if (!id.equals(torchId)) return;
-            torchOn = on;
-            render();
-        }
-    };
 
     SpotlightView(LauncherActivity host, View behind) {
         super(host);
@@ -116,6 +105,19 @@ final class SpotlightView extends FrameLayout {
         field.setImeOptions(EditorInfo.IME_ACTION_GO | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
         field.setPadding(U.dp(host, 12), 0, 0, 0);
         fieldRow.addView(field, new LinearLayout.LayoutParams(0, -1, 1f));
+        ImageView gear = new ImageView(host);
+        Drawable gearIcon = Search.glyph(host, R.drawable.ic_settings);
+        gearIcon.setTint(Th.text(host));
+        gear.setImageDrawable(gearIcon);
+        gear.setContentDescription("Android settings");
+        int gp = U.dp(host, 10);
+        gear.setPadding(gp, gp, gp, gp);
+        if (rowBg != 0) gear.setBackgroundResource(rowBg);
+        gear.setOnClickListener(v -> {
+            close();
+            host.startSafely(new Intent(Settings.ACTION_SETTINGS));
+        });
+        fieldRow.addView(gear, new LinearLayout.LayoutParams(U.dp(host, 44), U.dp(host, 44)));
         panel.addView(fieldRow, new LinearLayout.LayoutParams(-1, U.dp(host, 58)));
 
         HorizontalScrollView pillScroll = new HorizontalScrollView(host);
@@ -198,7 +200,6 @@ final class SpotlightView extends FrameLayout {
         open = true;
         sources = Search.sources(host);
         scope = Search.Scope.ALL;
-        watchTorch();
         render();
         setVisibility(VISIBLE);
         behind.setRenderEffect(RenderEffect.createBlurEffect(U.dp(host, 14), U.dp(host, 14), Shader.TileMode.CLAMP));
@@ -217,7 +218,6 @@ final class SpotlightView extends FrameLayout {
     void close() {
         if (!open) return;
         open = false;
-        if (cameras != null) cameras.unregisterTorchCallback(torchWatch);
         InputMethodManager imm = (InputMethodManager) host.getSystemService(Context.INPUT_METHOD_SERVICE);
         imm.hideSoftInputFromWindow(getWindowToken(), 0);
         field.clearFocus();
@@ -277,7 +277,7 @@ final class SpotlightView extends FrameLayout {
         return out;
     }
 
-    /** Empty query: what you opened last, then the quick toggles. */
+    /** Empty query: what you opened last. */
     private void renderStart(List<String> recent) {
         boolean header = false;
         for (String key : recent) {
@@ -287,8 +287,6 @@ final class SpotlightView extends FrameLayout {
             header = true;
             addRow(i);
         }
-        list.addView(label("Quick toggles", U.dp(host, 8)));
-        list.addView(toggles());
     }
 
     private Search.Item resolve(String key) {
@@ -357,82 +355,6 @@ final class SpotlightView extends FrameLayout {
         return g;
     }
 
-    // ---- quick toggles ---------------------------------------------------------------------
-
-    private View toggles() {
-        LinearLayout row = new LinearLayout(host);
-        row.setPadding(0, U.dp(host, 4), 0, U.dp(host, 10));
-        if (torchId != null) row.addView(tile(R.drawable.ic_flashlight, "Flashlight", torchOn, v -> toggleTorch()));
-        row.addView(tile(R.drawable.ic_wifi, "Wi-Fi", false, opens(Settings.Panel.ACTION_WIFI)));
-        row.addView(tile(R.drawable.ic_signal, "Internet", false, opens(Settings.Panel.ACTION_INTERNET_CONNECTIVITY)));
-        row.addView(tile(R.drawable.ic_bluetooth, "Bluetooth", false, opens(Settings.ACTION_BLUETOOTH_SETTINGS)));
-        row.addView(tile(R.drawable.ic_volume, "Volume", false, opens(Settings.Panel.ACTION_VOLUME)));
-        return row;
-    }
-
-    private OnClickListener opens(String action) {
-        return v -> {
-            close();
-            host.startSafely(new Intent(action));
-        };
-    }
-
-    private View tile(int icon, String text, boolean on, OnClickListener l) {
-        LinearLayout t = new LinearLayout(host);
-        t.setOrientation(LinearLayout.VERTICAL);
-        t.setGravity(Gravity.CENTER_HORIZONTAL);
-        if (rowBg != 0) t.setBackgroundResource(rowBg);
-        t.setPadding(0, U.dp(host, 6), 0, U.dp(host, 6));
-        ImageView i = new ImageView(host);
-        Drawable d = Search.glyph(host, icon);
-        i.setImageDrawable(d);
-        int pad = U.dp(host, 13);
-        i.setPadding(pad, pad, pad, pad);
-        GradientDrawable circle = new GradientDrawable();
-        circle.setShape(GradientDrawable.OVAL);
-        circle.setColor(on ? Th.withAlpha(Th.accent(host), 150) : Th.fill(host));
-        i.setBackground(circle);
-        t.addView(i, new LinearLayout.LayoutParams(U.dp(host, 50), U.dp(host, 50)));
-        TextView label = new TextView(host);
-        label.setText(text);
-        label.setTextColor(Th.text(host));
-        label.setTextSize(12);
-        label.setGravity(Gravity.CENTER);
-        label.setPadding(0, U.dp(host, 6), 0, 0);
-        t.addView(label);
-        if (icon == R.drawable.ic_flashlight) t.setStateDescription(on ? "On" : "Off");
-        t.setOnClickListener(l);
-        t.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1f));
-        return t;
-    }
-
-    /** Finds the camera with a flash unit and follows its torch state (no permission needed). */
-    private void watchTorch() {
-        cameras = host.getSystemService(CameraManager.class);
-        torchId = null;
-        torchOn = false;
-        if (cameras == null) return;
-        try {
-            for (String id : cameras.getCameraIdList()) {
-                if (Boolean.TRUE.equals(cameras.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_AVAILABLE))) {
-                    torchId = id;
-                    break;
-                }
-            }
-            if (torchId != null) cameras.registerTorchCallback(torchWatch, null);
-        } catch (Exception e) {
-            torchId = null;
-        }
-    }
-
-    private void toggleTorch() {
-        try {
-            cameras.setTorchMode(torchId, !torchOn); // the callback redraws the tile
-        } catch (Exception e) {
-            Toast.makeText(host, "The flashlight is busy", Toast.LENGTH_SHORT).show();
-        }
-    }
-
     // ---- recent ----------------------------------------------------------------------------
 
     private SharedPreferences prefs() { return host.getSharedPreferences("prefs", Context.MODE_PRIVATE); }
@@ -450,7 +372,7 @@ final class SpotlightView extends FrameLayout {
         prefs().edit().putString(RECENT_PREF, String.join("\n", keys)).apply();
     }
 
-    // ---- swipe up anywhere closes ----------------------------------------------------------
+    // ---- swipe up closes; swipe down opens the notification shade ----------------------------------------------------------
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent e) {
@@ -458,27 +380,33 @@ final class SpotlightView extends FrameLayout {
             case MotionEvent.ACTION_DOWN:
                 downX = e.getX();
                 downY = e.getY();
-                swipingUp = false;
-                // inside the results, a swipe up scrolls them until they reach the end
-                swipeAllowed = !inside(scroll, e) || !scroll.canScrollVertically(1);
+                swipeDir = 0;
+                // inside the results, a swipe scrolls them until they reach that end
+                upAllowed = !inside(scroll, e) || !scroll.canScrollVertically(1);
+                downAllowed = !inside(scroll, e) || !scroll.canScrollVertically(-1);
                 break;
             case MotionEvent.ACTION_MOVE:
-                if (!swipingUp && swipeAllowed) {
+                if (swipeDir == 0) {
                     float dy = e.getY() - downY, dx = e.getX() - downX;
-                    if (dy < -slop && Math.abs(dy) > Math.abs(dx)) {
-                        swipingUp = true;
+                    boolean vertical = Math.abs(dy) > slop && Math.abs(dy) > Math.abs(dx);
+                    if (vertical && (dy < 0 ? upAllowed : downAllowed)) {
+                        swipeDir = dy < 0 ? -1 : 1;
                         MotionEvent cancel = MotionEvent.obtain(e);
                         cancel.setAction(MotionEvent.ACTION_CANCEL);
                         super.dispatchTouchEvent(cancel);
                         cancel.recycle();
                     }
                 }
-                if (swipingUp) return true;
+                if (swipeDir != 0) return true;
                 break;
             case MotionEvent.ACTION_UP:
-                if (swipingUp) {
-                    swipingUp = false;
-                    if (downY - e.getY() > swipeDist) close();
+                if (swipeDir != 0) {
+                    int dir = swipeDir;
+                    swipeDir = 0;
+                    if (Math.abs(e.getY() - downY) > swipeDist) {
+                        close();
+                        if (dir > 0) host.expandNotifications();
+                    }
                     return true;
                 }
                 break;

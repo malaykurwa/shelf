@@ -7,6 +7,8 @@
         tools:ignore="QueryAllPackagesPermission" />
     <!-- Lets "Uninstall" in the drag bar open the system uninstall dialog. -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+    <!-- A second swipe down in search opens the notification shade. Install-time, no prompt. -->
+    <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
     <!-- Lets search find photos, videos and music by name. Asked for only when the user
          taps the Allow row in search's Files scope. Android 14's "Select photos" works without READ_MEDIA_VISUAL_USER_SELECTED: the
          system grants the picked items for the session and search shows what is visible. -->

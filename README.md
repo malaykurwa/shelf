@@ -11,7 +11,7 @@ repeated long-presses and drags, keep the home screen for quick access, and stay
 - **App drawer:** your own order for apps and folders (drag to rearrange, or A-Z), folders inside the drawer, search at the top or bottom.
 - **Organize mode:** tap to tick apps, then tap a folder (or "+ New") to move them all in. Undo for every bulk change.
 - **Frosted long-press menu:** app name with icon buttons (info, remove, uninstall...), plus the app's own shortcuts.
-- **Pull-down search:** swipe down on the home screen to search apps, app shortcuts, settings, photos and music (and contacts, if you turn it on), do quick sums, or toggle the flashlight.
+- **Pull-down search:** swipe down on the home screen to search apps, app shortcuts, settings, photos and music (and contacts, if you turn it on) and do quick sums. Swipe down again for notifications and quick settings.
 - **Per-folder order:** A-Z or manual, set on each folder.
 - **Light and dark:** follows Android automatically; accents come from your wallpaper.
 - **Frugal:** no network access, no analytics, no background services. Permissions: `QUERY_ALL_PACKAGES` (to list your apps), `REQUEST_DELETE_PACKAGES` (the Uninstall button), and, asked for only when you use them in search, `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`, `READ_MEDIA_AUDIO` and `READ_CONTACTS`.

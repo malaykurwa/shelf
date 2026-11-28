@@ -904,6 +904,20 @@ public class LauncherActivity extends Activity {
         showMenu(anchor, labels.toArray(new String[0]), acts.toArray(new Runnable[0]));
     }
 
+    /**
+     * Pulls down the notification shade. Android has no public API for this; launchers call the hidden
+     * StatusBarManager.expandNotificationsPanel(), which needs the install-time EXPAND_STATUS_BAR permission.
+     */
+    @android.annotation.SuppressLint("WrongConstant") // "statusbar" is a hidden service name, on purpose
+    void expandNotifications() {
+        try {
+            Object bar = getSystemService("statusbar");
+            bar.getClass().getMethod("expandNotificationsPanel").invoke(bar);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            Toast.makeText(this, "Could not open notifications", Toast.LENGTH_SHORT).show();
+        }
+    }
+
     void startSafely(Intent i) {
         try {
             startActivity(i);

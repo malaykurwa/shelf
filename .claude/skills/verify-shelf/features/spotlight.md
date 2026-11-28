@@ -1,6 +1,6 @@
 # Pull-down search
 
-Swiping down on the home screen opens a frosted search panel over the blurred home screen: a field, scope pills (**All**, **Apps**, **Contacts** when turned on, **Shortcuts**, **Settings**, **Files**) and ranked results. Arithmetic shows `= <result>` first, and the last row searches the web. With no query, the panel shows **Recent** (the last 8 things opened from it) and **Quick toggles**. Enter opens the top row.
+Swiping down on the home screen opens a frosted search panel over the blurred home screen: a field, scope pills (**All**, **Apps**, **Contacts** when turned on, **Shortcuts**, **Settings**, **Files**) and ranked results. Arithmetic shows `= <result>` first, and the last row searches the web. With no query, the panel shows **Recent** (the last 8 things opened from it). Enter opens the top row. A gear button opens Android **Settings**, and a second swipe down opens the notification shade, which holds the quick toggles.
 
 ## Sub-features
 
@@ -11,18 +11,22 @@ Swiping down on the home screen opens a frosted search panel over the blurred ho
 - `spotlight-recent`: an item opened from search heads **Recent** next time.
 - `spotlight-files`: the **Files** pill asks for media access, then finds photos, videos and music by name.
 - `spotlight-contacts`: with **Search contacts** on, a **Contacts** pill appears and people match by name or number.
+- `spotlight-settings-button`: the gear next to the field opens Android Settings.
+- `spotlight-shade`: a swipe down on the open panel closes it and pulls down the notification shade.
 - `spotlight-close`: Back (keyboard first), Home, a swipe up, or a tap outside the panel closes it.
 
 ## How to get to it (user POV)
 
-- Swipe down anywhere on the home screen.
+- Swipe down anywhere on the home screen. Swipe down again for notifications and quick settings.
 - Contacts: long-press empty home space > **Settings** > **Search contacts**, then allow access.
 
 ## Driving it with control-shelf
 
 Preconditions: Shelf is home, light mode.
 
-- **Open.** Run `control-shelf pulldown`, then `control-shelf expect --text "Quick toggles"`. Save `control-shelf shot spotlight-empty`.
+- **Open.** Run `control-shelf pulldown`, then `control-shelf expect --desc "Android settings"`. Save `control-shelf shot spotlight-empty`.
+- **Settings button.** Run `control-shelf tap --desc "Android settings"`. Run `adb shell dumpsys window | grep mCurrentFocus`: it names `com.android.settings`. Run `control-shelf home`.
+- **Shade.** Run `control-shelf pulldown`, then `adb shell input swipe 540 450 540 1300 150` (a swipe down on the panel, above the keyboard). `mCurrentFocus` names `NotificationShade`. Close it with `adb shell cmd statusbar collapse`.
 - **Search.** Run `control-shelf type chro`, then `control-shelf expect --text Chrome`. Save `control-shelf shot spotlight-search`. Run `control-shelf back` twice.
 - **Scope.** Run `control-shelf pulldown`, `control-shelf tap --text Settings`, `control-shelf type wifi`, then `control-shelf expect --text Wi-Fi`. Save `control-shelf shot spotlight-settings`. Run `control-shelf key ENTER`: Wi-Fi settings opens. Run `control-shelf home`.
 - **Recent.** Run `control-shelf pulldown`, then `control-shelf expect --text Recent` and `control-shelf expect --text Wi-Fi`. Run `control-shelf back` twice.
