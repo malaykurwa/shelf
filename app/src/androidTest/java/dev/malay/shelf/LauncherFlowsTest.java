@@ -196,15 +196,26 @@ public class LauncherFlowsTest {
     private static final String SEARCH_HINT = "Search apps, settings and files";
 
     private void openSearch() {
+        awaitHome();
         int w = d.getDisplayWidth(), h = d.getDisplayHeight();
         d.swipe(w / 2, h / 6, w / 2, h * 2 / 3, 20);
         assertNotNull("search open", find(By.text(SEARCH_HINT)));
     }
 
     private void openDrawer() {
+        awaitHome();
         int w = d.getDisplayWidth(), h = d.getDisplayHeight();
         d.swipe(w / 2, h * 2 / 3, w / 2, h / 6, 20);
         assertNotNull("drawer open", find(By.text("Search apps")));
+    }
+
+    /**
+     * Home is settled: Shelf is in front, the dock shows and the UI is idle. A swipe sent while the
+     * launcher is still returning from another app or rebuilding after a theme switch is dropped.
+     */
+    private void awaitHome() {
+        assertTrue("home ready", d.wait(Until.hasObject(By.desc("Phone").pkg(PKG)), WAIT));
+        d.waitForIdle();
     }
 
     /** The n-th app in the Organize grid (apps not yet in a folder), whatever the current layout is. */
