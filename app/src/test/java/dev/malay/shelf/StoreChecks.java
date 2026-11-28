@@ -84,8 +84,14 @@ public class StoreChecks {
         check(w.place(ap, Item.DESKTOP, 0, 1, 1, true, 5, 6, 5) == Store.PLACED && !(ap.x <= 3 && ap.y <= 1), "dropping an app on a widget never merges or overlaps");
         Item wg2 = w.newWidget(new ComponentName("pkg.clock", "Widget"), 8, 5, 6);
         check(w.placeWidget(wg2, 0, 5, 6) && wg2.page == 1, "widget that doesn't fit spills to a new page");
-        check(!w.resizeWidget(wg, 4, 3, 5, 6) || w.at(Item.DESKTOP, 0, 0, 2, ap) == wg, "resize only into free cells");
-        check(w.resizeWidget(wg, 5, 2, 5, 6) && wg.spanX == 5, "resize wider into free cells");
+        check(!w.resizeWidget(wg, 0, 0, 4, 3, 5, 6) || w.at(Item.DESKTOP, 0, 0, 2, ap) == wg, "resize only into free cells");
+        check(w.resizeWidget(wg, 0, 0, 5, 2, 5, 6) && wg.spanX == 5, "resize wider into free cells");
+        check(!w.resizeWidget(wg, 0, 0, 6, 2, 5, 6) && wg.spanX == 5, "resize never leaves the grid");
+        Store rz = new Store(null);
+        Item rw = rz.newWidget(new ComponentName("pkg.rz", "W"), 12, 2, 2);
+        rz.placeWidgetAt(rw, new Store.Spot(0, 2, 2, 2, 2), 5, 6);
+        check(rz.resizeWidget(rw, 1, 1, 3, 3, 5, 6) && rw.x == 1 && rw.y == 1 && rw.spanX == 3 && rw.spanY == 3,
+                "growing from the left and top edges moves the widget's corner");
         // placing a new widget at a chosen spot
         Store.Spot spot = w.freeSpot(null, 0, 2, 2, 5, 6);
         check(spot != null && spot.page == 0 && w.areaFree(null, 0, spot.x, spot.y, 2, 2, 5, 6), "freeSpot finds a free 2x2 area on the page");

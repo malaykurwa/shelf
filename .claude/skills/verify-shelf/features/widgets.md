@@ -16,6 +16,7 @@ Long-press empty home space > **Widgets** opens the widget picker: a full-height
 - `widgets-place-tap`: a tap on a card shows "Drag the widget into place, or tap where it should go" with the outline over the first free spot; the next touch moves or drops it. Back returns to the picker.
 - `widgets-place-a11y`: the card's accessibility action **Add to first free spot** adds it without a drag.
 - `widgets-close`: Back (keyboard first), Home, or a swipe down on the title closes the picker.
+- `widgets-resize`: long-press a placed widget > **Resize** shows a frame with handles **Resize left/top/right/bottom edge**; dragging one moves that edge in whole cells within the widget's limits and the grid; over taken cells the frame is red and springs back on release; a tap elsewhere or Back keeps the new size.
 - `widgets-move`: a long press anywhere on a placed widget, its own buttons included, lifts it (menu **Resize** / **Remove**); dragging shows an outline and dropping on free cells moves it. A plain tap still reaches the widget.
 
 ## How to get to it (user POV)
@@ -37,6 +38,7 @@ Preconditions: Shelf is home, light mode, no widget in the middle of the screen.
 - **Tap to place.** Tap a card: the outline waits over the first free spot. Run `control-shelf back`: the picker is back. Tap the card again, then `adb shell input tap X Y` on free cells: the widget lands there.
 - **Add.** Open the picker, expand Clock, tap the Analog card (or hold and drag it), then tap free cells. If Android asks "Create widget and allow access?", tap **Always allow Shelf to create widgets and access their data**, then **Create**. The Clock app then asks for a face: `control-shelf tap --text Scallop`. `control-shelf expect --desc Analog` passes on the home screen, and its bounds in `adb shell uiautomator dump` span the picked number of cells. Save `control-shelf shot widgets-added`.
 - **Move.** Add Chrome's search bar (search `chrome search`, tap `Chrome search, 4 × 2`; it has no setup screen). Run `control-shelf longpress --desc "Chrome search"`, then `control-shelf expect --desc Remove`: the menu shows and Chrome did not open. Run `control-shelf back`. Read its centre from `ui`, then hold and drag it two rows down: `adb shell "input motionevent DOWN X Y; sleep 0.8; input motionevent MOVE X Y2; sleep 0.6; input motionevent UP X Y2"`. `ui` shows `Chrome search` lower. Do the same on the Clock widget. Save `control-shelf shot widgets-moved`.
+- **Resize.** With a resizable widget placed (Analog, or Chrome's search bar), run `control-shelf longpress --desc Analog` and `control-shelf tap --desc Resize`. `ui` lists `Resize left edge`, `Resize top edge`, `Resize right edge`, `Resize bottom edge`. Drag the right handle one cell right: `adb shell "input motionevent DOWN X Y; input motionevent MOVE X+210 Y; sleep 0.4"`, save `control-shelf shot widgets-resize-drag` (the frame is a cell wider), then `input motionevent UP`. Drag the top handle up into the icon row and save `control-shelf shot widgets-resize-blocked` before letting go: the frame is red, and it springs back after. Run `control-shelf back`: the widget's bounds in `adb shell uiautomator dump` are a cell wider.
 - End with `control-shelf crashes`.
 
 ## Gotchas
@@ -45,6 +47,7 @@ Preconditions: Shelf is home, light mode, no widget in the middle of the screen.
 - Clock widgets open a setup screen (a face or a style) before they land. Back from it adds nothing.
 - Previews are hidden from `ui` on purpose (they are pictures). Judge them in the PNG.
 - The Clock app draws its previews at ten times their size for the launcher to scale down. A card that shows one giant digit means that scaling broke.
+- The UI tests long-press the middle of the screen. A widget left there from manual driving makes them fail: remove it, or run `adb shell pm clear dev.malay.shelf` before `check`.
 - `control-shelf drag` (`input draganddrop`) starts moving right at the long-press timeout, so it races the widget's lift. Hold with `input motionevent` as above.
 - The widget menu buttons are icons: find them with `--desc Resize` and `--desc Remove`, not `--text`.
 - The home screen behind the picker is hidden while it is open, so `--desc` of a home icon does not match until it closes.

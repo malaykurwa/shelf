@@ -169,7 +169,7 @@ Pass = the **Expected** column happens and nothing crashes (no `AndroidRuntime` 
 | E3 | Pick a widget with a setup screen | Setup screen opens; after finishing, widget appears; Back from setup adds nothing |
 | E4 | Let a picked widget go on taken cells | "No room there"; the picker comes back as it was (search text, open sections). Tap a card instead: the outline waits over the first free spot (next page if this one is full); the next tap drops it there, Back returns to the picker. TalkBack: the card's "Add to first free spot" action adds it without dragging |
 | E5 | Swipe pages with a widget on screen | Pages still scroll; widget stays live |
-| E6 | Long-press a widget → glass menu → Resize | Only sizes that fit are offered; widget re-lays out |
+| E6 | Long-press a widget → glass menu → Resize, drag a handle | A frame with a handle on each edge; dragging moves that edge in whole cells within the widget's limits and the grid; over taken cells the frame is red and springs back when let go; a tap elsewhere or Back keeps the size and the widget re-lays out. A widget with one size says "This widget has one size" |
 | E7 | Long-press a widget → glass menu → Remove widget | Widget gone; its cells free |
 | E8 | Drop an app onto a widget | Never merges or overlaps; lands in a free cell |
 | E9 | Uninstall an app that owns a widget | Widget disappears |

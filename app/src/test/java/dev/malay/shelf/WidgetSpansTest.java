@@ -73,6 +73,33 @@ public class WidgetSpansTest {
         assertEquals(List.of("2x2", "3x2"), names(WidgetSpans.choices(r, s(2, 2))));
     }
 
+    private static WidgetSpans.Area a(int x, int y, int w, int h) { return new WidgetSpans.Area(x, y, s(w, h)); }
+
+    @Test
+    public void dragTheRightOrBottomEdgeGrowsAndShrinksInWholeCells() {
+        WidgetSpans.Range r = WidgetSpans.range(s(2, 2), s(1, 1), s(5, 6), 5, 6);
+        assertEquals(a(1, 1, 4, 2), WidgetSpans.resize(a(1, 1, 2, 2), WidgetSpans.Edge.RIGHT, 2, r, 5, 6));
+        assertEquals(a(1, 1, 2, 1), WidgetSpans.resize(a(1, 1, 2, 2), WidgetSpans.Edge.BOTTOM, -1, r, 5, 6));
+    }
+
+    @Test
+    public void dragTheLeftOrTopEdgeKeepsTheOppositeEdge() {
+        WidgetSpans.Range r = WidgetSpans.range(s(2, 2), s(1, 1), s(5, 6), 5, 6);
+        assertEquals(a(0, 1, 3, 2), WidgetSpans.resize(a(1, 1, 2, 2), WidgetSpans.Edge.LEFT, -1, r, 5, 6));
+        assertEquals(a(1, 2, 2, 1), WidgetSpans.resize(a(1, 1, 2, 2), WidgetSpans.Edge.TOP, 1, r, 5, 6));
+    }
+
+    @Test
+    public void resizingStopsAtTheWidgetsLimitsAndTheGrid() {
+        WidgetSpans.Range r = WidgetSpans.range(s(2, 2), s(2, 1), s(4, 3), 5, 6);
+        assertEquals("never below the minimum", a(1, 1, 2, 2), WidgetSpans.resize(a(1, 1, 2, 2), WidgetSpans.Edge.RIGHT, -3, r, 5, 6));
+        assertEquals("never above the maximum", a(1, 1, 4, 2), WidgetSpans.resize(a(1, 1, 2, 2), WidgetSpans.Edge.RIGHT, 9, r, 5, 6));
+        assertEquals("never past the left edge of the grid", a(0, 1, 3, 2), WidgetSpans.resize(a(1, 1, 2, 2), WidgetSpans.Edge.LEFT, -5, r, 5, 6));
+        assertEquals("never past the bottom of the grid", a(1, 4, 2, 2), WidgetSpans.resize(a(1, 4, 2, 2), WidgetSpans.Edge.BOTTOM, 3, r, 5, 6));
+        WidgetSpans.Range fixed = WidgetSpans.range(s(3, 3), s(3, 3), s(3, 3), 5, 6);
+        assertEquals("a fixed widget does not change", a(0, 0, 3, 3), WidgetSpans.resize(a(0, 0, 3, 3), WidgetSpans.Edge.TOP, -1, fixed, 5, 6));
+    }
+
     @Test
     public void spanReadsWidthTimesHeight() {
         assertEquals("2 × 3", s(2, 3).toString());

@@ -68,6 +68,7 @@ public class LauncherActivity extends Activity {
     private FolderPopup folderPopup;
     private SpotlightView spotlight;
     private WidgetPicker widgetPicker;
+    private WidgetResizeFrame resizeFrame;
     /** The Settings dialog's "Search contacts" box while the dialog is up (the permission answer unticks it). */
     private android.widget.CheckBox contactsBox;
     private TextView homePill;
@@ -291,6 +292,7 @@ public class LauncherActivity extends Activity {
         super.onNewIntent(i);
         if (pager == null || !Intent.ACTION_MAIN.equals(i.getAction())) return;
         dismissMenu();
+        resizeFrame.finish();
         if (dragging) cancelDrag();
         folderPopup.close(true);
         spotlight.close();
@@ -307,6 +309,7 @@ public class LauncherActivity extends Activity {
     private void handleBack() {
         if (pager == null) finish();
         else if (menu != null) dismissMenu();
+        else if (resizeFrame.isOpen()) resizeFrame.finish();
         else if (dragging) cancelDrag();
         else if (spotlight.isOpen()) spotlight.close();
         else if (widgetPicker.isOpen()) widgetPicker.close();
@@ -595,6 +598,9 @@ public class LauncherActivity extends Activity {
         dropOutline.setBackground(outlineBg);
         dropOutline.setVisibility(View.GONE);
         root.addView(dropOutline, new FrameLayout.LayoutParams(0, 0));
+
+        resizeFrame = new WidgetResizeFrame(this);
+        root.addView(resizeFrame, new FrameLayout.LayoutParams(-1, -1));
 
         // Visible drop target while dragging an app out of the drawer: hold on it (or drop on it)
         // to put the app on the home screen.
@@ -1050,7 +1056,7 @@ public class LauncherActivity extends Activity {
             int[] sp = spansFor(info);
             WidgetSpans.Span def = new WidgetSpans.Span(sp[0], sp[1]);
             all.add(new WidgetCatalog.Entry<>(pkg, app, info.loadLabel(pm), desc == null ? "" : desc.toString(),
-                    def, WidgetSpans.choices(spanRange(info), def), info.resizeMode != AppWidgetProviderInfo.RESIZE_NONE, info));
+                    def, WidgetSpans.choices(spanRange(info, def), def), info.resizeMode != AppWidgetProviderInfo.RESIZE_NONE, info));
         }
         if (all.isEmpty()) {
             Toast.makeText(this, "No widgets available", Toast.LENGTH_SHORT).show();
@@ -1062,10 +1068,11 @@ public class LauncherActivity extends Activity {
 
     /**
      * The sizes a widget can take on this grid: from its minimum resize size (else its minimum
-     * size) to its maximum resize size (else the grid), only along the axes it resizes in.
+     * size) to its maximum resize size (else the grid), only along the axes it resizes in, and
+     * always including {@code size} (its default, or its current size once placed).
      */
-    private WidgetSpans.Range spanRange(AppWidgetProviderInfo info) {
-        int[] def = spansFor(info);
+    private WidgetSpans.Range spanRange(AppWidgetProviderInfo info, WidgetSpans.Span size) {
+        int[] def = {size.x, size.y};
         float d = getResources().getDisplayMetrics().density, cw = cellWidthDp(), ch = cellHeightDp();
         boolean rx = (info.resizeMode & AppWidgetProviderInfo.RESIZE_HORIZONTAL) != 0;
         boolean ry = (info.resizeMode & AppWidgetProviderInfo.RESIZE_VERTICAL) != 0;
@@ -1196,32 +1203,24 @@ public class LauncherActivity extends Activity {
         rebind();
     }
 
-    private void showResizeMenu(final Item w) {
-        final ArrayList<int[]> sizes = new ArrayList<>();
-        ArrayList<String> labels = new ArrayList<>();
-        for (int sy = 1; sy <= 4; sy++) {
-            for (int sx = 1; sx <= cols; sx++) {
-                if (store.areaFree(w, w.page, w.x, w.y, sx, sy, cols, rows)) {
-                    sizes.add(new int[]{sx, sy});
-                    labels.add(sx + " \u00D7 " + sy + (sx == w.spanX && sy == w.spanY ? "  (current)" : ""));
-                }
-            }
-        }
-        if (sizes.size() <= 1) {
-            Toast.makeText(this, "No other size fits here", Toast.LENGTH_SHORT).show();
+    /** Resize: a frame with edge handles around the widget; it keeps its new size when the frame closes. */
+    private void startResize(Item w) {
+        AppWidgetProviderInfo info = awm.getAppWidgetInfo(w.widgetId);
+        WidgetSpans.Span now = new WidgetSpans.Span(w.spanX, w.spanY);
+        WidgetSpans.Range r = info != null ? spanRange(info, now)
+                : WidgetSpans.range(now, new WidgetSpans.Span(1, 1), new WidgetSpans.Span(cols, rows), cols, rows);
+        if (r.min.equals(r.max)) {
+            Toast.makeText(this, "This widget has one size", Toast.LENGTH_SHORT).show();
             return;
         }
-        new AlertDialog.Builder(this, Th.dialog(this))
-                .setTitle("Widget size")
-                .setItems(labels.toArray(new String[0]), new android.content.DialogInterface.OnClickListener() {
-                    @Override public void onClick(android.content.DialogInterface d, int which) {
-                        int[] sz = sizes.get(which);
-                        if (store.resizeWidget(w, sz[0], sz[1], cols, rows)) {
-                            store.save();
-                            rebind();
-                        }
+        resizeFrame.open((CellLayout) pager.getPage(w.page), new WidgetSpans.Area(w.x, w.y, now), r,
+                a -> store.areaFree(w, w.page, a.x, a.y, a.span.x, a.span.y, cols, rows),
+                a -> {
+                    if (store.resizeWidget(w, a.x, a.y, a.span.x, a.span.y, cols, rows)) {
+                        store.save();
+                        rebind();
                     }
-                }).show();
+                });
     }
 
     private void openAppInfo(Item it) {
@@ -1509,7 +1508,7 @@ public class LauncherActivity extends Activity {
             AppWidgetProviderInfo info = awm.getAppWidgetInfo(it.widgetId);
             title = info != null ? String.valueOf(info.loadLabel(getPackageManager())) : "Widget";
             acts.add(act(R.drawable.ic_resize, "Resize", false, new Runnable() {
-                @Override public void run() { showResizeMenu(it); }
+                @Override public void run() { startResize(it); }
             }));
             acts.add(act(R.drawable.ic_remove, "Remove", false, new Runnable() {
                 @Override public void run() { removeWidgetItem(it); }

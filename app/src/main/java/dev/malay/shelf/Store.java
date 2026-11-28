@@ -251,9 +251,11 @@ final class Store {
         return true;
     }
 
-    /** Resize in place if the new area is free. */
-    boolean resizeWidget(Item w, int sx, int sy, int cols, int rows) {
-        if (!areaFree(w, w.page, w.x, w.y, sx, sy, cols, rows)) return false;
+    /** Gives a widget a new area on its page (a left or top edge moves its corner) if that area is free. */
+    boolean resizeWidget(Item w, int x, int y, int sx, int sy, int cols, int rows) {
+        if (!areaFree(w, w.page, x, y, sx, sy, cols, rows)) return false;
+        w.x = x;
+        w.y = y;
         w.spanX = sx;
         w.spanY = sy;
         return true;

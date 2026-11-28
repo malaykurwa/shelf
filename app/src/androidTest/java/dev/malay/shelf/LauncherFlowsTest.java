@@ -276,6 +276,28 @@ public class LauncherFlowsTest {
         removeWidget("Chrome search");
     }
 
+    @Test
+    public void resizeHandleWidensAWidget() throws IOException {
+        Rect before = addChromeSearchWidget().getVisibleBounds();
+        find(By.desc("Chrome search")).longClick();
+        find(By.desc("Resize")).click();
+        Rect h = find(By.desc("Resize right edge")).getVisibleBounds();
+        int cell = before.width() / 4; // Chrome's search bar is added 4 cells wide
+        Point from = new Point(h.centerX(), h.centerY()), to = new Point(h.centerX() + cell, h.centerY());
+        d.swipe(new Point[]{from, to, to}, 20);
+        d.pressBack(); // keeps the new size
+        assertTrue("the frame closed", d.wait(Until.gone(By.desc("Resize right edge")), WAIT));
+        long end = System.currentTimeMillis() + WAIT;
+        int width = 0;
+        while (System.currentTimeMillis() < end && width <= before.width()) {
+            UiObject2 w = d.findObject(By.desc("Chrome search"));
+            if (w != null) width = w.getVisibleBounds().width();
+            d.waitForIdle();
+        }
+        assertTrue("one cell wider: " + before.width() + " -> " + width, width > before.width() + cell / 2);
+        removeWidget("Chrome search");
+    }
+
     // ---- helpers ----
 
     private void openWidgetPicker() {

@@ -50,6 +50,60 @@ final class WidgetSpans {
         }
     }
 
+    /** Where a placed widget sits: its top-left cell and its size. */
+    static final class Area {
+        final int x, y;
+        final Span span;
+
+        Area(int x, int y, Span span) {
+            this.x = x;
+            this.y = y;
+            this.span = span;
+        }
+
+        @Override public boolean equals(Object o) {
+            return o instanceof Area && ((Area) o).x == x && ((Area) o).y == y && ((Area) o).span.equals(span);
+        }
+
+        @Override public int hashCode() { return (x * 31 + y) * 31 + span.hashCode(); }
+
+        @Override public String toString() { return "(" + x + "," + y + ") " + span; }
+    }
+
+    /** The side of a widget a resize handle sits on. */
+    enum Edge { LEFT, TOP, RIGHT, BOTTOM }
+
+    /**
+     * {@code a} after its {@code edge} moved {@code cells} cells (positive is right or down). The
+     * opposite edge stays put; the size stays within {@code r} and the area within the grid.
+     */
+    static Area resize(Area a, Edge edge, int cells, Range r, int cols, int rows) {
+        int x = a.x, y = a.y, w = a.span.x, h = a.span.y;
+        switch (edge) {
+            case RIGHT:
+                w = clamp(w + cells, r.min.x, Math.min(r.max.x, cols - x));
+                break;
+            case BOTTOM:
+                h = clamp(h + cells, r.min.y, Math.min(r.max.y, rows - y));
+                break;
+            case LEFT: {
+                int right = x + w;
+                w = clamp(w - cells, r.min.x, Math.min(r.max.x, right));
+                x = right - w;
+                break;
+            }
+            case TOP: {
+                int bottom = y + h;
+                h = clamp(h - cells, r.min.y, Math.min(r.max.y, bottom));
+                y = bottom - h;
+                break;
+            }
+        }
+        return new Area(x, y, new Span(w, h));
+    }
+
+    private static int clamp(int v, int lo, int hi) { return Math.max(lo, Math.min(hi, v)); }
+
     /**
      * Cells a widget dimension of {@code dp} needs when a cell is {@code cellDp}: at least one, and
      * a sliver over a cell boundary (under a tenth of a cell) does not cost a whole cell.

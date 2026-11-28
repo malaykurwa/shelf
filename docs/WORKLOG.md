@@ -16,13 +16,13 @@ words and gestures everywhere.
 ## Done (needs verification on a device)
 Organize mode (tap to tick, folder bar on top with pinned "+ New", A-Z/Newest/Select all, undo), search bar top/bottom with
 keyboard glide, free drawer order with an insertion line, per-folder A-Z/manual order, frosted menu with icon header,
-widgets (move by dragging, resize list), pages (add/remove from the long-press menu, dots are display only), "Add to dock",
+widgets (picker grouped by app with previews and size chips, drag a picked widget into place, move by dragging, resize with edge handles), pages (add/remove from the long-press menu, dots are display only), "Add to dock",
 settings (grid, icon size, search position), light/dark theme.
 
 ## Open items
 - Dock drag reliability: defensive fixes were made, the original failure was never reproduced (ask what the first try did).
-- Widgets: drag handles for resizing were deferred (the size list stays).
-- Automate more of the manual checklist (drag and drop, widgets, pages) in `LauncherFlowsTest`; burn down `app/lint-baseline.xml`.
+- Widgets: the resize handles have no TalkBack actions yet (the old size list was the accessible path); placing has "Add to first free spot".
+- Automate more of the manual checklist (drag and drop, pages) in `LauncherFlowsTest`; burn down `app/lint-baseline.xml`.
 
 ## Parked ideas
 Widgets inside the drawer; built-in note/checklist cards and a "suggested widgets" starter page; drawer quick strip (recent
