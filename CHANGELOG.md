@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-27
+
 ### Added
 - Pull-down search: swipe down on the home screen to search apps and system settings from one frosted field, with scope pills. It does sums (`12*7+3` shows `= 87`, Enter copies it) and offers a web search. With an empty field it shows your recent picks. It shows at most 5 rows; change that in Settings > Search results. A gear button opens Android Settings, and a second swipe down opens the notification shade.
 - Opt-in contacts search: turn on "Search contacts" in Settings to find people by name or number.
@@ -12,6 +14,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 ### Changed
 - Licensed under GPL-3.0.
 - The crash screen asks you to report the crash as a GitHub issue.
+- New install-time permission `EXPAND_STATUS_BAR` (no prompt), so search can open the notification shade.
 
 ## [0.2.0] - 2026-11-27
 
