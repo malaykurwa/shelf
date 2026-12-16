@@ -7,6 +7,7 @@ import android.content.ContentUris;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.pm.ShortcutInfo;
 import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -41,7 +42,7 @@ final class Search {
 
     /** What a result is. {@code remembered}: it goes into Recent. {@code closes}: running it closes the overlay. */
     enum Kind {
-        APP(true, true), CONTACT(true, true), SETTING(true, true), WEB(true, true),
+        APP(true, true), PRIVATE_APP(false, true), SHORTCUT(true, true), CONTACT(true, true), SETTING(true, true), WEB(true, true),
         CALC(false, true);
 
         final boolean remembered, closes;
@@ -60,6 +61,8 @@ final class Search {
         final Supplier<Drawable> icon;
         final Runnable run;
         int score;
+        /** Hold the row: put this on the home screen. Null for rows that cannot go there. */
+        Runnable addToHome;
 
         Item(Kind kind, String key, String title, String subtitle, Supplier<Drawable> icon, int score, Runnable run) {
             this.kind = kind;
@@ -130,16 +133,55 @@ final class Search {
         return d;
     }
 
+    /** Apps, and (once something is typed) their shortcuts. */
     private static Source apps(LauncherActivity h) {
-        return q -> {
-            ArrayList<Item> out = new ArrayList<>();
-            for (Apps.App a : h.apps.list) {
-                int s = Match.score(q, a.label);
-                if (s > 0) out.add(new Item(Kind.APP, "app:" + a.cn.flattenToShortString(), a.label, "App",
-                        () -> new BitmapDrawable(h.getResources(), a.icon), s, () -> h.launchApp(a.cn, null)));
+        List<ShortcutInfo> shortcuts = h.apps.allShortcuts(); // once per opening of the overlay
+        return new Source() {
+            @Override public List<Item> search(String q) {
+                ArrayList<Item> out = new ArrayList<>();
+                for (Apps.App a : h.apps.list) add(h, out, q, a, Kind.APP);
+                for (Apps.App a : h.apps.hiddenList) add(h, out, q, a, Kind.APP); // hidden from the drawer, not from search
+                for (Apps.App a : h.apps.privateList) add(h, out, q, a, Kind.PRIVATE_APP);
+                if (q.isEmpty()) return out;
+                for (ShortcutInfo s : shortcuts) {
+                    CharSequence label = s.getShortLabel();
+                    // just below an app that matches as well
+                    int score = label == null ? 0 : Match.score(q, label.toString()) - 1;
+                    if (score > 0) out.add(shortcut(h, s, score));
+                }
+                return out;
             }
-            return out;
+
+            @Override public Item find(String key) {
+                for (Item i : search("")) if (i.key.equals(key)) return i;
+                for (ShortcutInfo s : shortcuts) {
+                    if (s.getShortLabel() != null && shortcutKey(h, s).equals(key)) return shortcut(h, s, 1);
+                }
+                return null;
+            }
         };
+    }
+
+    private static void add(LauncherActivity h, List<Item> out, String q, Apps.App a, Kind kind) {
+        int s = Match.score(q, a.label);
+        // the short component name, as Recent has always saved it
+        if (s <= 0) return;
+        Item item = new Item(kind, "app:" + AppKey.pkg(a.key.cn.flattenToShortString(), a.key.user), a.label, "App",
+                () -> new BitmapDrawable(h.getResources(), a.icon), s, () -> h.launchApp(a.key, null));
+        if (kind == Kind.APP) item.addToHome = () -> h.addAppToHome(a.key); // private space apps never reach home
+        out.add(item);
+    }
+
+    private static String shortcutKey(LauncherActivity h, ShortcutInfo s) {
+        return "shortcut:" + AppKey.pkg(s.getPackage(), h.apps.serialOf(s.getUserHandle())) + "/" + s.getId();
+    }
+
+    private static Item shortcut(LauncherActivity h, ShortcutInfo s, int score) {
+        Apps.App app = h.apps.appFor(s.getPackage(), h.apps.serialOf(s.getUserHandle()));
+        Item item = new Item(Kind.SHORTCUT, shortcutKey(h, s), String.valueOf(s.getShortLabel()),
+                app == null ? "Shortcut" : app.label, () -> h.apps.shortcutIcon(s), score, () -> h.launchShortcut(s));
+        item.addToHome = () -> h.addShortcutToHome(s);
+        return item;
     }
 
     /** The catalog entries this phone can open, under the Settings app's icon. */
@@ -152,7 +194,8 @@ final class Search {
         Drawable icon = null;
         try {
             icon = pm.getActivityIcon(new Intent(Settings.ACTION_SETTINGS));
-        } catch (PackageManager.NameNotFoundException ignored) {
+        } catch (PackageManager.NameNotFoundException e) {
+            U.warn(e);
         }
         Drawable settingsIcon = icon;
         return q -> {
@@ -243,6 +286,7 @@ final class Search {
                             () -> h.startSafely(new Intent(Intent.ACTION_VIEW, contact))));
                 }
             } catch (RuntimeException e) {
+                U.warn(e);
                 // permission revoked mid-search, or no contacts provider: show what we have
             }
         }
@@ -252,7 +296,8 @@ final class Search {
             if (photo != null) {
                 try (InputStream in = h.getContentResolver().openInputStream(Uri.parse(photo))) {
                     b = BitmapFactory.decodeStream(in);
-                } catch (Exception ignored) {
+                } catch (Exception e) {
+                    U.warn(e);
                     // no photo after all: the letter stands in
                 }
             }

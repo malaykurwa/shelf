@@ -13,6 +13,12 @@ words and gestures everywhere.
 - Back in Organize mode never throws a selection away by accident (keyboard, then search text, then "press again").
 - Light/dark follows Android automatically (no theme setting); home labels stay white with a shadow.
 
+- **Pixel Launcher features (2026-12-14):** shortcut icons, pin requests, shortcuts in search, work profile, private space,
+  widget settings, themed icons and notification dots. The dot listener is a deliberate exception to "nothing in the
+  background": it is off until the user grants notification access.
+- Undo after Remove, and layout backup to a file (2026-12-14). Android's own cloud backup stays off: widget ids do not survive a restore.
+- Left out on purpose: At a Glance and the Discover feed (tied to Google's apps), app suggestions, recents and gestures.
+
 ## Done (needs verification on a device)
 Organize mode (tap to tick, folder bar on top with pinned "+ New", A-Z/Newest/Select all, undo), search bar top/bottom with
 keyboard glide, free drawer order with an insertion line, per-folder A-Z/manual order, frosted menu with icon header,
@@ -24,6 +30,10 @@ settings (grid, icon size, search position), light/dark theme.
 - Widgets: the resize handles have no TalkBack actions yet (the old size list was the accessible path); placing has "Add to first free spot".
 - Automate more of the manual checklist (drag and drop, pages) in `LauncherFlowsTest`; burn down `app/lint-baseline.xml`.
 
+- Work widgets: verified only that Android withholds them on a test work profile without an admin. Check on a real work phone.
+- Private space with a screen lock: the unlock prompt was not exercised (the emulator has no lock).
+- App loading runs on the main thread (about 200 ms on the emulator with a work profile). Move it off if it shows.
+
 ## Parked ideas
 Widgets inside the drawer; built-in note/checklist cards and a "suggested widgets" starter page; drawer quick strip (recent
-apps / actions was dropped); hidden apps; layout backup/restore to a file.
+apps / actions was dropped).

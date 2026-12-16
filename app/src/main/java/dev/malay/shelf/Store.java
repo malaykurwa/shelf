@@ -27,17 +27,17 @@ final class Store {
     long lastFolderId;
     /**
      * Free order of the drawer (folders and apps in one list). Keys are "f:&lt;folder id&gt;" and
-     * "a:&lt;component&gt;". Empty = automatic (folders first, then apps A-Z).
+     * "a:&lt;{@link AppKey#flat}&gt;". Empty = automatic (folders first, then apps A-Z).
      */
     final ArrayList<String> drawerOrder = new ArrayList<>();
     /** Number of home pages the user has (empty pages are kept until they remove them). */
     int pages = 1;
 
     /** Names a folder made from two apps. The launcher plugs in app categories; tests keep the default. */
-    interface Namer { String name(ComponentName a, ComponentName b); }
+    interface Namer { String name(AppKey a, AppKey b); }
 
     Namer namer = new Namer() {
-        @Override public String name(ComponentName a, ComponentName b) { return FolderNames.DEFAULT; }
+        @Override public String name(AppKey a, AppKey b) { return FolderNames.DEFAULT; }
     };
 
     private final SharedPreferences sp;
@@ -57,6 +57,7 @@ final class Store {
                 try {
                     loaded.add(Item.fromJson(a.getJSONObject(i)));
                 } catch (Exception bad) {
+                    U.warn(bad);
                     damaged = true; // skip just this entry, keep everything else
                 }
             }
@@ -72,6 +73,7 @@ final class Store {
             pages = pg;
             fresh = false;
         } catch (Exception e) {
+            U.warn(e);
             damaged = true;
             items.clear();
             drawerOrder.clear();
@@ -94,13 +96,14 @@ final class Store {
             root.put("next", nextId).put("pages", pages).put("items", a).put("dorder", dorder);
             return root.toString();
         } catch (Exception e) {
+            U.warn(e);
             return null;
         }
     }
 
     /** Puts the layout back to a {@link #snapshot()}. */
-    void restore(String s) {
-        if (s == null) return;
+    boolean restore(String s) {
+        if (s == null) return false;
         try {
             // parse everything first, then apply it all at once (a bad snapshot changes nothing)
             JSONObject root = new JSONObject(s);
@@ -119,7 +122,10 @@ final class Store {
             items.addAll(n);
             nextId = next;
             fresh = false;
-        } catch (Exception ignored) {
+            return true;
+        } catch (Exception e) {
+            U.warn(e);
+            return false;
         }
     }
 
@@ -132,14 +138,48 @@ final class Store {
     // ---- creation / lookup -------------------------------------------------------------
 
     /** Creates an unplaced app item (not yet in {@link #items}). */
-    Item newApp(ComponentName cn) {
+    Item newApp(AppKey k) {
         Item i = new Item();
         i.id = nextId++;
         i.type = Item.APP;
         i.container = Item.UNPLACED;
-        i.pkg = cn.getPackageName();
-        i.cls = cn.getClassName();
+        i.pkg = k.cn.getPackageName();
+        i.cls = k.cn.getClassName();
+        i.user = k.user;
         return i;
+    }
+
+    /** Give a pinned shortcut a name of the user's own; blank goes back to the app's name for it. */
+    void setAlias(Item shortcut, String name) {
+        String n = name == null ? "" : name.trim();
+        shortcut.alias = n.isEmpty() ? null : n;
+    }
+
+    /** An unplaced pinned shortcut. */
+    Item newShortcut(String pkg, String shortcutId, long user, String label) {
+        Item i = new Item();
+        i.id = nextId++;
+        i.type = Item.SHORTCUT;
+        i.container = Item.UNPLACED;
+        i.pkg = pkg;
+        i.shortcutId = shortcutId;
+        i.user = user;
+        i.title = label;
+        return i;
+    }
+
+    /**
+     * The shortcut ids the layout holds, by {@link AppKey#pkg}. Android keeps a shortcut alive only
+     * while the launcher says it is pinned, so this is what gets pinned.
+     */
+    HashMap<String, TreeSet<String>> pinnedShortcuts() {
+        HashMap<String, TreeSet<String>> out = new HashMap<>();
+        for (Item i : items) {
+            if (i.type == Item.SHORTCUT) {
+                out.computeIfAbsent(AppKey.pkg(i.pkg, i.user), k -> new TreeSet<>()).add(i.shortcutId);
+            }
+        }
+        return out;
     }
 
     Item newFolder(String title) {
@@ -166,13 +206,14 @@ final class Store {
         return null;
     }
 
-    Item newWidget(ComponentName provider, int widgetId, int sx, int sy) {
+    Item newWidget(ComponentName provider, long user, int widgetId, int sx, int sy) {
         Item i = new Item();
         i.id = nextId++;
         i.type = Item.WIDGET;
         i.container = Item.UNPLACED;
         i.pkg = provider.getPackageName();
         i.cls = provider.getClassName();
+        i.user = user;
         i.widgetId = widgetId;
         i.spanX = sx;
         i.spanY = sy;
@@ -211,6 +252,7 @@ final class Store {
                 return new Spot(Integer.parseInt(p[0]), Integer.parseInt(p[1]), Integer.parseInt(p[2]),
                         Integer.parseInt(p[3]), Integer.parseInt(p[4]));
             } catch (NumberFormatException e) {
+                U.warn(e);
                 return null;
             }
         }
@@ -273,7 +315,7 @@ final class Store {
 
     static String keyOf(Item folder) { return "f:" + folder.id; }
 
-    static String keyOf(ComponentName cn) { return "a:" + cn.flattenToString(); }
+    static String keyOf(AppKey k) { return "a:" + k.flat(); }
 
     /** Put {@code key} before (or after) {@code target} in the free drawer order. */
     void moveDrawerKey(String key, String target, boolean after) {
@@ -335,18 +377,18 @@ final class Store {
     }
 
     /** Apps that are inside a drawer folder (so the main drawer list hides them). */
-    java.util.HashSet<ComponentName> drawerMembers() {
-        java.util.HashSet<ComponentName> out = new java.util.HashSet<>();
+    java.util.HashSet<AppKey> drawerMembers() {
+        java.util.HashSet<AppKey> out = new java.util.HashSet<>();
         for (Item i : items) {
             if (i.container != Item.IN_FOLDER) continue;
             Item f = find(i.folderId);
-            if (f != null && f.container == Item.DRAWER) out.add(i.component());
+            if (f != null && f.container == Item.DRAWER) out.add(i.key());
         }
         return out;
     }
 
     /** Makes a drawer folder holding the two apps; returns its id. */
-    long createDrawerFolder(ComponentName a, ComponentName b) {
+    long createDrawerFolder(AppKey a, AppKey b) {
         Item f = newFolder(namer.name(a, b));
         f.container = Item.DRAWER;
         f.x = drawerFolders().size(); // new folders go to the end; the user can move them
@@ -365,18 +407,18 @@ final class Store {
     }
 
     /** Makes a named drawer folder holding the given apps (one is enough); returns its id. */
-    long createDrawerFolderNamed(String title, java.util.List<ComponentName> apps) {
+    long createDrawerFolderNamed(String title, java.util.List<AppKey> apps) {
         Item f = newFolder(title);
         f.container = Item.DRAWER;
         f.x = drawerFolders().size();
         items.add(f);
         if (!apps.isEmpty()) placeFolderKey(f, apps.get(0));
-        for (ComponentName cn : apps) addOrMoveToDrawerFolder(cn, f);
+        for (AppKey k : apps) addOrMoveToDrawerFolder(k, f);
         return f.id;
     }
 
     /** In a free drawer order a new folder takes the place of the first app that moved into it. */
-    private void placeFolderKey(Item folder, ComponentName firstApp) {
+    private void placeFolderKey(Item folder, AppKey firstApp) {
         if (drawerOrder.isEmpty()) return;
         int at = drawerOrder.indexOf(keyOf(firstApp));
         drawerOrder.remove(keyOf(folder));
@@ -384,9 +426,9 @@ final class Store {
     }
 
     /** Takes an app out of whichever drawer folder holds it (it returns to the plain list). */
-    void removeFromDrawerFolders(ComponentName cn) {
+    void removeFromDrawerFolders(AppKey k) {
         for (Item i : new ArrayList<>(items)) {
-            if (i.container == Item.IN_FOLDER && cn.equals(i.component())) {
+            if (i.container == Item.IN_FOLDER && k.equals(i.key())) {
                 Item f = find(i.folderId);
                 if (f != null && f.container == Item.DRAWER) items.remove(i);
             }
@@ -394,21 +436,21 @@ final class Store {
     }
 
     /** Puts an app into a drawer folder, moving it out of any other drawer folder first. */
-    void addOrMoveToDrawerFolder(ComponentName cn, Item folder) {
+    void addOrMoveToDrawerFolder(AppKey k, Item folder) {
         for (Item i : items) {
-            if (i.container == Item.IN_FOLDER && i.folderId == folder.id && cn.equals(i.component())) return;
+            if (i.container == Item.IN_FOLDER && i.folderId == folder.id && k.equals(i.key())) return;
         }
-        removeFromDrawerFolders(cn);
-        addToDrawerFolder(cn, folder);
+        removeFromDrawerFolders(k);
+        addToDrawerFolder(k, folder);
     }
 
     /** Adds an app (by component) to an existing drawer folder. */
-    void addToDrawerFolder(ComponentName cn, Item folder) {
+    void addToDrawerFolder(AppKey k, Item folder) {
         for (Item m : items) {
-            if (m.container == Item.IN_FOLDER && m.folderId == folder.id && cn.equals(m.component())) return; // already there
+            if (m.container == Item.IN_FOLDER && m.folderId == folder.id && k.equals(m.key())) return; // already there
         }
-        removeFromDrawerFolders(cn); // never in two folders at once
-        Item i = newApp(cn);
+        removeFromDrawerFolders(k); // never in two folders at once
+        Item i = newApp(k);
         items.add(i);
         addToFolder(i, folder);
     }
@@ -456,19 +498,42 @@ final class Store {
         }
     }
 
-    /** Removes every shortcut and widget of a package; returns the widget ids so the caller can release them. */
-    ArrayList<Integer> removePackage(String pkg) {
-        ArrayList<Integer> widgetIds = new ArrayList<>();
-        for (Item i : new ArrayList<>(items)) {
-            if ((i.type == Item.APP || i.type == Item.WIDGET) && pkg.equals(i.pkg)) {
-                if (i.type == Item.WIDGET) widgetIds.add(i.widgetId);
-                items.remove(i);
-            }
-        }
+    /**
+     * Removes every icon and widget of a package in one profile; returns the widget ids so the
+     * caller can release them.
+     */
+    ArrayList<Integer> removePackage(String pkg, long user) {
+        ArrayList<Integer> widgetIds = removeWhere(i -> i.type != Item.FOLDER && i.user == user && pkg.equals(i.pkg));
         for (String k : new ArrayList<>(drawerOrder)) {
-            if (k.startsWith("a:" + pkg + "/")) drawerOrder.remove(k); // component keys look like "a:pkg/cls"
+            // app keys look like "a:pkg/cls" or "a:pkg/cls#serial"
+            if (k.startsWith("a:" + pkg + "/") && userOfKey(k) == user) drawerOrder.remove(k);
         }
         normalize();
+        return widgetIds;
+    }
+
+    /** A profile was deleted: everything in it goes. Returns the widget ids to release. */
+    ArrayList<Integer> removeUser(long user) {
+        ArrayList<Integer> widgetIds = removeWhere(i -> i.type != Item.FOLDER && i.user == user);
+        for (String k : new ArrayList<>(drawerOrder)) {
+            if (k.startsWith("a:") && userOfKey(k) == user) drawerOrder.remove(k);
+        }
+        normalize();
+        return widgetIds;
+    }
+
+    private static long userOfKey(String key) {
+        int at = key.lastIndexOf('#');
+        return at < 0 ? 0 : Long.parseLong(key.substring(at + 1));
+    }
+
+    private ArrayList<Integer> removeWhere(java.util.function.Predicate<Item> gone) {
+        ArrayList<Integer> widgetIds = new ArrayList<>();
+        for (Item i : new ArrayList<>(items)) {
+            if (!gone.test(i)) continue;
+            if (i.type == Item.WIDGET) widgetIds.add(i.widgetId);
+            items.remove(i);
+        }
         return widgetIds;
     }
 
@@ -527,12 +592,12 @@ final class Store {
             moveTo(it, container, page, x, y);
             return PLACED;
         }
-        if (merge && it.type == Item.APP && occ.type != Item.WIDGET) {
+        if (merge && it.isIcon() && occ.type != Item.WIDGET) {
             if (occ.type == Item.FOLDER) {
                 addToFolder(it, occ);
                 return PLACED;
             }
-            Item f = newFolder(namer.name(it.component(), occ.component()));
+            Item f = newFolder(namer.name(it.key(), occ.key()));
             f.container = occ.container;
             f.page = occ.page;
             f.x = occ.x;

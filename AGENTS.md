@@ -6,6 +6,7 @@ Read these before you change behavior:
 
 - `README.md` lists the features and the project layout.
 - `docs/WORKLOG.md` holds the product principles, past decisions and open items.
+- `docs/MAP.md` maps every class: what it uses, what uses it, its rules and what else to check. Read its entries for the classes you touch before editing, and update them in the same commit.
 - `docs/TESTING.md` is the manual checklist for what the automated tests do not cover.
 - `CHANGELOG.md` records every release.
 
@@ -41,6 +42,7 @@ Gradle runs on JDK 21. `control-shelf` sets `JAVA_HOME` to it when Homebrew's `o
 | Layer | Where | Run |
 |---|---|---|
 | Layout model | `app/src/test/.../StoreChecks.java`, run by `StoreLogicTest` under Robolectric | `./gradlew testDebugUnitTest` |
+| Layout rules over every short action sequence | `app/src/test/.../LayoutExplorationTest.java`; see the `verify-shelf-layout` skill | `./gradlew testDebugUnitTest` |
 | Search ranking, calculator, settings catalog | `app/src/test/.../SearchLogicTest.java` (plain JUnit) | `./gradlew testDebugUnitTest` |
 | Widget picker model, widget sizes | `app/src/test/.../WidgetCatalogTest.java`, `WidgetSpansTest.java` (plain JUnit) | `./gradlew testDebugUnitTest` |
 | UI flows | `app/src/androidTest/.../LauncherFlowsTest.java` | `./gradlew connectedDebugAndroidTest` |
@@ -52,12 +54,14 @@ Gradle runs on JDK 21. `control-shelf` sets `JAVA_HOME` to it when Homebrew's `o
 
 ## Code map
 
-- `LauncherActivity` owns the home screen, drag and drop, menus and settings.
+- `LauncherActivity` owns the home screen, drag and drop and menus. `Widgets` owns the picker, adding, placed widgets and resizing. `SettingsView` is the settings page, `WelcomeView` the first-run tour and the one-page What’s new after an update and `CrashScreen` shows the last crash.
 - `Store` and `Item` hold the layout model, persistence and undo snapshots. They have no view code.
-- `AppDrawer` is the drawer, search and Organize mode.
+- `AppDrawer` is the drawer, search and Organize mode; `LetterStrip` is its A-Z strip.
 - `FolderPopup` is the folder card. `GlassMenu` is the long-press menu.
-- `SpotlightView` is the pull-down search. `Search` holds its result model and the source behind each scope. `Match`, `Calc` and `SettingsCatalog` are pure and unit-tested in `SearchLogicTest`.
-- `Apps` loads installed apps, icons and categories. `FolderNames` names a new folder from the apps' shared category.
+- `SpotlightView` is the pull-down search. `Search` holds its result model and the source behind each scope. `Match`, `Calc`, `Picks` and `SettingsCatalog` are pure and unit-tested in `SearchLogicTest`.
+- `Apps` loads installed apps, icons and categories from every profile; `AppKey` (component and profile) is how an app is identified everywhere. Private space apps are never saved in the layout.
+- `PinActivity` answers pin requests and writes them to `PinInbox`, so only the home screen writes the layout. `DotService` is the notification dot listener.
+- `FolderNames` names a new folder from the apps' shared category.
 - `WidgetPicker` is the widget picker sheet. `WidgetCatalog` is its pure model (grouping, order, search) and `WidgetSpans` turns provider sizes into cells and size choices; both are plain JUnit tested. `WidgetHostView` is a placed widget (it owns the long press that lifts it).
 - `Th` holds the light and dark colour tokens.
 
@@ -65,14 +69,14 @@ Gradle runs on JDK 21. `control-shelf` sets `JAVA_HOME` to it when Homebrew's `o
 
 - Use framework APIs only. AndroidX is allowed in test code and nowhere else.
 - Take colours from `Th`. The base theme is DayNight, so build dialog content from the dialog's own context.
-- Keep the UI words fixed: Add, Remove, Rename, Resize, Undo, Select.
-- Follow the product principles in `docs/WORKLOG.md`. Every feature must save taps on something the user does daily. Shelf does no network or background work.
+- Keep the UI words fixed: Add, Remove, Rename, Resize, Undo, Select, Hide, Lock, Unlock.
+- Follow the product principles in `docs/WORKLOG.md`. Every feature must save taps on something the user does daily. Shelf does no network work. Its only background piece is the notification dot listener, which the user turns on.
 - Lint fails the build on any new issue. Fix the issue. If the code is right, add `tools:ignore` with a comment that says why. Never grow `app/lint-baseline.xml` to make a build pass.
 - Keep dependency versions in `gradle/libs.versions.toml`. Dependabot merges minor and patch updates after CI passes. Review major updates by hand.
 
 ## Release
 
-1. Raise `versionCode` and `versionName` in `app/build.gradle.kts`.
+1. Raise `versionCode` and `versionName` in `app/build.gradle.kts`, and rewrite the `NEWS` list in `WelcomeView` to say what this version added (people updating see it once).
 2. Add a section for the version to `CHANGELOG.md`.
 3. Run `DRY_RUN=1 tools/release.sh` to build and verify without publishing.
 4. Run `tools/release.sh` to tag and publish the GitHub release.
@@ -82,6 +86,6 @@ The release key and its passwords live in `~/.config/shelf/`. Every update must 
 ## Do not
 
 - Commit signing keys (`*.jks`, `*.keystore`), `release.env` or APKs.
-- Add permissions beyond `QUERY_ALL_PACKAGES`, `REQUEST_DELETE_PACKAGES`, `EXPAND_STATUS_BAR` and `READ_CONTACTS` without asking. Never add `READ_SMS`: Google Play rejects it.
+- Add permissions beyond `QUERY_ALL_PACKAGES`, `REQUEST_DELETE_PACKAGES`, `EXPAND_STATUS_BAR`, `ACCESS_HIDDEN_PROFILES` and `READ_CONTACTS` without asking. Never add `READ_SMS`: Google Play rejects it.
 - Install a debug build over the owner's release install. The signatures differ, so Android refuses the update, and uninstalling first erases the owner's layout.
 - Reintroduce the old names (Nook, `dev.malay.nook`) or the old icon.

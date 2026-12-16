@@ -48,6 +48,8 @@ final class GlassMenu extends FrameLayout {
 
     private final Runnable onGone;
     private boolean gone;
+    /** The list rows, without dividers. */
+    private final java.util.ArrayList<View> rows = new java.util.ArrayList<>();
 
     /**
      * @param title   header text, or null for a list-only menu
@@ -66,13 +68,17 @@ final class GlassMenu extends FrameLayout {
         });
 
         final boolean hasHeader = title != null;
-        final int rowH = U.dp(c, 50), headH = U.dp(c, 56), pad = U.dp(c, 6), divH = U.dp(c, 9);
-        final int w = U.dp(c, hasHeader ? 280 : 240);
+        final boolean hasActions = hasHeader && !actions.isEmpty();
+        final int rowH = U.dp(c, 50), titleH = U.dp(c, 44), actH = U.dp(c, 76), pad = U.dp(c, 6), divH = U.dp(c, 9);
         int rowCount = 0, divCount = 0;
         for (String l : labels) {
             if (l == null) divCount++; else rowCount++;
         }
         boolean hasRows = labels.length > 0;
+        // as wide as what is in it: a box for two buttons should not be the size of one for five
+        final int w = U.dp(c, !hasHeader ? (rowCount == 1 ? 200 : 220)
+                : hasRows ? 280 : Math.min(280, Math.max(180, actions.size() * 84 + 12)));
+        final int headH = titleH + (hasActions ? actH : 0);
         final int h = 2 * pad + (hasHeader ? headH : 0) + (hasHeader && hasRows ? divH : 0)
                 + rowCount * rowH + divCount * divH;
         final int radius = U.dp(c, 22), gap = U.dp(c, 8), edge = U.dp(c, 12);
@@ -103,13 +109,14 @@ final class GlassMenu extends FrameLayout {
                 ilp.topMargin = -m;
                 panel.addView(iv, ilp);
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable e) {
+            U.warn(e);
             // no blur: the tint below still reads as glass
         }
 
         // 2) tint, then a faint milky layer
         View tint = new View(c);
-        tint.setBackgroundColor(Th.glassTint(c));
+        tint.setBackgroundColor(Th.menuTint(c));
         panel.addView(tint, new LayoutParams(-1, -1));
         View frost = new View(c);
         frost.setBackgroundColor(Th.frost(c));
@@ -123,10 +130,6 @@ final class GlassMenu extends FrameLayout {
         c.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, tv, true);
 
         if (hasHeader) {
-            LinearLayout head = new LinearLayout(c);
-            head.setOrientation(LinearLayout.HORIZONTAL);
-            head.setGravity(Gravity.CENTER_VERTICAL);
-            head.setPadding(U.dp(c, 20), 0, U.dp(c, 8), 0);
             TextView t = new TextView(c);
             t.setText(title);
             t.setTextColor(textColor);
@@ -134,30 +137,10 @@ final class GlassMenu extends FrameLayout {
             t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
             t.setSingleLine(true);
             t.setEllipsize(TextUtils.TruncateAt.END);
-            head.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
-            for (final Action a : actions) {
-                ImageView b = new ImageView(c);
-                Drawable d = c.getDrawable(a.icon).mutate();
-                d.setTint(a.danger ? Th.danger() : textColor);
-                b.setImageDrawable(d);
-                b.setPadding(U.dp(c, 9), U.dp(c, 9), U.dp(c, 9), U.dp(c, 9));
-                b.setContentDescription(a.label);
-                b.setTooltipText(a.label);
-                GradientDrawable circle = new GradientDrawable();
-                circle.setShape(GradientDrawable.OVAL);
-                circle.setColor(Th.fill(c));
-                b.setBackground(circle);
-                b.setOnClickListener(new OnClickListener() {
-                    @Override public void onClick(View v) {
-                        dismiss();
-                        a.run.run();
-                    }
-                });
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(U.dp(c, 40), U.dp(c, 40));
-                lp.leftMargin = U.dp(c, 6);
-                head.addView(b, lp);
-            }
-            col.addView(head, new LinearLayout.LayoutParams(-1, headH));
+            t.setGravity(Gravity.CENTER_VERTICAL);
+            t.setPadding(U.dp(c, 20), 0, U.dp(c, 20), 0);
+            col.addView(t, new LinearLayout.LayoutParams(-1, titleH));
+            if (hasActions) col.addView(actionRow(c, actions, textColor), new LinearLayout.LayoutParams(-1, actH));
             if (hasRows) addDivider(c, col, divH);
         }
 
@@ -169,6 +152,7 @@ final class GlassMenu extends FrameLayout {
             final Runnable action = rowActions[i];
             TextView t = new TextView(c);
             t.setText(labels[i]);
+            t.setContentDescription(labels[i]);
             t.setSingleLine(true);
             t.setEllipsize(TextUtils.TruncateAt.END);
             if (icons != null && icons[i] != null) {
@@ -189,6 +173,7 @@ final class GlassMenu extends FrameLayout {
                 }
             });
             col.addView(t, new LinearLayout.LayoutParams(-1, rowH));
+            rows.add(t);
         }
         panel.addView(col, new LayoutParams(-1, -1));
 
@@ -222,12 +207,60 @@ final class GlassMenu extends FrameLayout {
         panel.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(140).start();
     }
 
+    /** The header's buttons: each an icon in a circle with its name under it, so none has to be guessed. */
+    private View actionRow(Context c, List<Action> actions, int textColor) {
+        LinearLayout bar = new LinearLayout(c);
+        bar.setPadding(U.dp(c, 6), 0, U.dp(c, 6), 0);
+        for (final Action a : actions) {
+            LinearLayout b = new LinearLayout(c);
+            b.setOrientation(LinearLayout.VERTICAL);
+            b.setGravity(Gravity.CENTER_HORIZONTAL);
+            ImageView icon = new ImageView(c);
+            Drawable d = c.getDrawable(a.icon).mutate();
+            d.setTint(a.danger ? Th.danger() : textColor);
+            icon.setImageDrawable(d);
+            icon.setPadding(U.dp(c, 9), U.dp(c, 9), U.dp(c, 9), U.dp(c, 9));
+            GradientDrawable circle = new GradientDrawable();
+            circle.setShape(GradientDrawable.OVAL);
+            circle.setColor(Th.fill(c));
+            icon.setBackground(circle);
+            b.addView(icon, new LinearLayout.LayoutParams(U.dp(c, 40), U.dp(c, 40)));
+            TextView name = new TextView(c);
+            name.setText(a.label);
+            name.setTextColor(a.danger ? Th.danger() : textColor);
+            name.setTextSize(11);
+            name.setGravity(Gravity.CENTER);
+            name.setMaxLines(2);
+            name.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO); // the button says it
+            b.addView(name, new LinearLayout.LayoutParams(-1, -2));
+            b.setContentDescription(a.label);
+            b.setOnClickListener(v -> {
+                dismiss();
+                a.run.run();
+            });
+            bar.addView(b, new LinearLayout.LayoutParams(0, -1, 1f));
+        }
+        return bar;
+    }
+
     private static void addDivider(Context c, LinearLayout col, int divH) {
         View d = new View(c);
         d.setBackgroundColor(Th.divider(c));
         LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-1, Math.max(1, U.dp(c, 1)));
         dl.setMargins(U.dp(c, 16), (divH - 1) / 2, U.dp(c, 16), (divH - 1) / 2);
         col.addView(d, dl);
+    }
+
+    /** Holding row {@code i} starts {@code drag}, which is given the row's place on screen. */
+    void setRowDrag(int i, java.util.function.Consumer<Rect> drag) {
+        if (drag == null) return;
+        View row = rows.get(i);
+        row.setOnLongClickListener(v -> {
+            Rect r = new Rect();
+            v.getGlobalVisibleRect(r);
+            drag.accept(r);
+            return true;
+        });
     }
 
     void dismiss() {

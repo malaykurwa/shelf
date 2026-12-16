@@ -53,7 +53,7 @@ final class FolderPopup extends FrameLayout {
         card.setFocusable(true);
         card.setFocusableInTouchMode(true);
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(Th.card(host));
+        bg.setColor(Th.menuTint(host)); // opaque: it may sit over icons
         bg.setCornerRadius(U.dp(host, 32));
         card.setBackground(bg);
         card.setPadding(U.dp(host, 10), U.dp(host, 14), U.dp(host, 10), U.dp(host, 12));
@@ -243,7 +243,7 @@ final class FolderPopup extends FrameLayout {
             IconView v = host.makeView(ch.get(i), true);
             if (v == null) continue;
             v.setOnSurface();
-            if (organizing) v.setChecked(host.isTicked(ch.get(i).component()));
+            if (organizing) v.setChecked(host.isTicked(ch.get(i).key()));
             grid.addView(v, new CellLayout.LP(i % COLS, i / COLS));
         }
         actions.setVisibility(organizing ? VISIBLE : GONE);

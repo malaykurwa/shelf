@@ -34,6 +34,56 @@ public class SearchLogicTest {
     }
 
     @Test
+    public void matchForgivesOneSlipInALongEnoughQuery() {
+        assertTrue(Match.score("stetings", "Settings") > 0); // two letters swapped
+        assertTrue(Match.score("chorme", "Chrome") > 0);
+        assertTrue(Match.score("gmial", "Gmail") > 0);
+        assertTrue(Match.score("calandar", "Google Calendar") > 0); // a wrong letter, in a later word
+        assertTrue(Match.score("camra", "Camera") > 0); // a letter missing
+        assertTrue(Match.score("chrome", "Chrome") > Match.score("chorme", "Chrome")); // a slip ranks lower
+        assertEquals(0, Match.score("wxyz", "Settings"));
+        assertEquals(0, Match.score("ab", "ba")); // too short to guess
+    }
+
+    @Test
+    public void calcPercentages() {
+        assertEquals(96.0, Calc.eval("80 + 20%"), 1e-9); // 20% of the 80, added
+        assertEquals(64.0, Calc.eval("80 - 20%"), 1e-9);
+        assertEquals(16.0, Calc.eval("80 * 20%"), 1e-9);
+        assertEquals(105.0, Calc.eval("100 + 5%"), 1e-9);
+        assertEquals(24.0, Calc.eval("(10 + 10) + 20%"), 1e-9);
+        assertEquals(1.0, Calc.eval("10 % 3"), 0); // still a remainder
+        assertEquals(2.0, Calc.eval("10 %3 + 1"), 0);
+        assertEquals(110.0, Calc.eval("10 + 50*2 + 0%"), 1e-9);
+        assertNull(Calc.eval("20%")); // a bare percentage is not a sum to show
+        assertEquals(105.0, Calc.eval("100 + (5)"), 1e-9);
+        assertEquals(100.05, Calc.eval("100 + (5%)"), 1e-9); // in brackets it is a plain 0.05
+    }
+
+    @Test
+    public void picksLiftWhatYouOpenedForWhatYouTyped() {
+        String saved = Picks.record("", "chr", "app:com.android.chrome");
+        assertTrue(Picks.boost(saved, "chr", "app:com.android.chrome") >= Picks.BOOST);
+        assertTrue(Picks.boost(saved, "ch", "app:com.android.chrome") >= Picks.BOOST); // the start of it
+        assertEquals(0, Picks.boost(saved, "chrx", "app:com.android.chrome")); // typed something else
+        assertEquals(0, Picks.boost(saved, "chr", "app:other"));
+        assertEquals(0, Picks.boost(saved, "", "app:com.android.chrome"));
+        String twice = Picks.record(saved, "chr", "app:com.android.chrome");
+        assertTrue(Picks.boost(twice, "chr", "app:com.android.chrome") > Picks.boost(saved, "chr", "app:com.android.chrome"));
+        assertEquals(1, twice.split("\n").length); // the same pick is one line
+    }
+
+    @Test
+    public void picksIgnoreBadInputAndStayBounded() {
+        assertEquals("", Picks.record("", "  ", "app:x"));
+        assertEquals(0, Picks.boost("garbage\nmore\tgarbage", "g", "app:x"));
+        String saved = "";
+        for (int i = 0; i < Picks.MAX + 20; i++) saved = Picks.record(saved, "q" + i, "app:" + i);
+        assertEquals(Picks.MAX, saved.split("\n").length);
+        assertTrue(Picks.boost(saved, "q" + (Picks.MAX + 19), "app:" + (Picks.MAX + 19)) > 0); // newest kept
+    }
+
+    @Test
     public void calcEvaluatesArithmetic() {
         assertEquals(87.0, Calc.eval("12*7+3"), 0);
         assertEquals(20.0, Calc.eval("(2+3)*4"), 0);
@@ -78,5 +128,15 @@ public class SearchLogicTest {
             if (e.score(q) > 0 && (top == null || e.score(q) > top.score(q))) top = e;
         }
         return top == null ? null : top.title;
+    }
+
+    @Test
+    public void letterStripFilesNamesUnderTheirFirstLetter() {
+        assertEquals(0, LetterStrip.slot("Alarm"));
+        assertEquals(0, LetterStrip.slot("  apple"));
+        assertEquals(4, LetterStrip.slot("\u00c9toile")); // accents fold to the plain letter
+        assertEquals(LetterStrip.SLOTS - 1, LetterStrip.slot("1Password"));
+        assertEquals(LetterStrip.SLOTS - 1, LetterStrip.slot(""));
+        assertEquals(LetterStrip.SLOTS - 1, LetterStrip.slot(null));
     }
 }

@@ -1,4 +1,11 @@
 <resources>
     <string name="app_name">Shelf</string>
-    <string name="search_contacts">Search contacts</string>
+    <string name="crashed">Shelf crashed. Tap Copy and paste the report into a new issue at github.com/malaykurwa/shelf/issues.</string>
+    <string name="copy">Copy</string>
+    <string name="try_again">Try again</string>
+    <string name="widget_unavailable">Widget unavailable</string>
+    <string name="undo">Undo</string>
+    <string name="percent">%d%%</string>
+    <string name="grid_summary">Columns × rows: %1$d × %2$d</string>
+    <string name="version">Shelf %s</string>
 </resources>

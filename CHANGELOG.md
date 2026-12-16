@@ -4,6 +4,45 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-16
+
+### Added
+- Settings > Release log shows every version's notes in the app, and What’s new links to it.
+- After an update, a one-page What’s new shows once (Settings > What’s new shows it again).
+- A-Z strip at the edge of a long app drawer: slide along it to jump to a letter.
+- Lock layout (Settings, or hold empty home space): icons and widgets cannot be moved or removed by accident.
+- A first-run welcome: what Shelf is, the three gestures, and optional set-up (home app, notification dots, contacts search). Shown once; reopen it from Settings > Welcome tour.
+- Drag an app shortcut out of the long-press menu to make it an icon of its own. It shows the app's icon in its corner.
+- "Add to Home screen" and "Add widget" requests from other apps now work.
+- Pull-down search finds app shortcuts.
+- Work profile: work apps and widgets your work policy allows, with "Pause work apps" in the drawer menu.
+- Private space (Android 15): its apps have their own "Private" tab in the drawer, with Lock and Unlock. On Android 16, Settings > Private space opens its setup and settings.
+- Notification dots, once you grant notification access (Settings > Notification dots), with an optional count (Settings > Show notification count).
+- Themed icons (Settings > Themed icons).
+- "Widget settings" in the long-press menu of widgets that can be set up again.
+- Hide apps: hold an app in the drawer > **Hide**. It leaves the drawer but search still finds it and its home icons still open it. Settings > Hidden apps shows them again. Included in backups.
+- Hold a search result > **Add to Home**.
+- **Rename** for pinned shortcut icons. The name is yours: the app cannot change it back.
+- Search learns: what you open after typing something comes first the next time you type it (or its start).
+- Search forgives one slip in a word of four or more letters ("stetings" finds Settings), and the calculator does percentages ("80 + 20%" is 96).
+- An archived app shows a small download badge.
+- "Undo" after removing an icon, folder or widget on the home screen.
+- Settings > Back up layout and Restore layout, to a file you choose. Widgets are not included.
+
+### Changed
+- Swiping up in the app drawer, once the list is at its end, goes back to the home screen.
+- Search has a Notifications button, and a second pull down says what it will do.
+- Back up layout saves a dated file to Documents/Shelf in one tap and keeps the last 10; Save a copy elsewhere picks another place, such as Google Drive.
+- Hidden apps is a page in Settings; the drawer has a live picture there; drawer folders follow Icon size; the Undo bar counts down; hold menus are sized to their buttons.
+- A new install fills the home screen with your phone's own default apps, so it works on Samsung and other Android phones, not only with Google's apps.
+- The welcome tour's last step offers to make Shelf the home app; the A-Z strip appears from 12 apps.
+- Menus name every button. The first home screen starts at the bottom, with a centred dock. Columns and rows are one-tap choices. Clearer text and cards in light mode.
+- Settings is now a full-screen page in sections, with a line under every setting saying what it does, a live picture of the home grid, changes that apply as you make them, and **Reset to defaults**.
+- Private space needs one new permission. Android does not prompt you for it.
+
+### Fixed
+- Backup and restore now include Lock layout.
+
 ## [0.4.0] - 2026-11-27
 
 ### Changed
@@ -23,11 +62,11 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 ### Changed
 - Licensed under GPL-3.0.
 - The crash screen asks you to report the crash as a GitHub issue.
-- New install-time permission `EXPAND_STATUS_BAR` (no prompt), so search can open the notification shade.
+- Search can open the notification shade, which needs one new permission. Android does not prompt you for it.
 
 ## [0.2.0] - 2026-11-27
 
-Renamed from Nook to Shelf (package `dev.malay.shelf`). It installs beside Nook rather than replacing it.
+Renamed from Nook to Shelf. It installs beside Nook rather than replacing it.
 
 ### Added
 - New folders are named after the category both apps share (Games, Social, Photos...) when the apps declare one.

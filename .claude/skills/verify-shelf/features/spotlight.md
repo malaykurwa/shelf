@@ -1,6 +1,6 @@
 # Pull-down search
 
-Swiping down on the home screen opens a frosted search panel over the blurred home screen: a field, scope pills (**All**, **Apps**, **Contacts** when turned on, **Settings**) and ranked results, at most 5 rows by default (Settings > **Search results**, 3 to 10). Arithmetic shows `= <result>` first, and the last row searches the web. With no query, the panel shows **Recent** (the things opened from it last). Enter opens the top row. A gear button opens Android **Settings**, and a second swipe down opens the notification shade, which holds the quick toggles.
+Swiping down on the home screen opens a frosted search panel over the blurred home screen: a field, scope pills (**All**, **Apps**, **Contacts** when turned on, **Settings**) and ranked results, at most 5 rows by default (Settings > **Search results**, 3 to 10). Arithmetic shows `= <result>` first, and the last row searches the web. With no query, the panel shows **Recent** (the things opened from it last). Enter opens the top row. A gear button opens Android **Settings**; a **Notifications** button, or a second swipe down, opens the notification shade, which holds the quick toggles.
 
 ## Sub-features
 
@@ -8,6 +8,10 @@ Swiping down on the home screen opens a frosted search panel over the blurred ho
 - `spotlight-search`: typing ranks matches across apps and settings.
 - `spotlight-scope`: a pill limits results to one source.
 - `spotlight-calc`: `12*7+3` shows `= 87`; Enter copies 87 and closes the panel.
+- `spotlight-percent`: `80+20%` shows `= 96`.
+- `spotlight-typo`: `stetings` still finds Settings; `chorme` finds Chrome.
+- `spotlight-hold`: holding an app or shortcut result offers **Add to Home**.
+- `spotlight-learn`: the app opened for a typed word leads the next time.
 - `spotlight-recent`: an item opened from search heads **Recent** next time.
 - `spotlight-contacts`: with **Search contacts** on, a **Contacts** pill appears and people match by name or number.
 - `spotlight-settings-button`: the gear next to the field opens Android Settings.
@@ -34,6 +38,9 @@ Preconditions: Shelf is home, light mode.
 - **Contacts.** Run `control-shelf longpress --empty`, `control-shelf tap --text Settings` and `control-shelf tap --text "Search contacts"`, then `control-shelf tap --text Allow` in the system prompt (or grant it with `adb shell pm grant dev.malay.shelf android.permission.READ_CONTACTS`). Run `control-shelf tap --text Cancel`, then `control-shelf pulldown` and `control-shelf expect --text Contacts`. Type part of a contact's name or 3+ digits of the number and expect the name.
 - **Limit.** Run `control-shelf pulldown` and `control-shelf type a`. `control-shelf ui` lists at most 5 result rows (subtitles `App`, `Settings` or `Web`). Run `control-shelf back` twice.
 - **Dark.** Run `control-shelf night yes`, `control-shelf pulldown`, and save `control-shelf shot spotlight-dark`. Run `control-shelf back` twice and `control-shelf night no`.
+- **Percent and typo.** Run `control-shelf pulldown`, `control-shelf type "80+20%"` and `control-shelf expect --text "= 96"`. Clear the field and type `chorme`: `control-shelf expect --text Chrome`.
+- **Hold.** Type `calendar`, hold the result row with `adb shell input swipe 603 488 603 488 1100`, then tap the home button of the menu (`Add to Home`, found in a screenshot: `ui` does not list it while the keyboard is up). The icon is on the home screen. Remove it again.
+- **Learn.** Type `c`, open an app that is not first, reopen search, type `c`: it is first.
 - **Close.** After `control-shelf pulldown`, run `control-shelf back` twice and `control-shelf expect --gone --text Apps`. Then `control-shelf drawer` must still open the drawer.
 - End with `control-shelf crashes`.
 

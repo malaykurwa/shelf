@@ -194,7 +194,7 @@ cmd_crashes() {
 step() {
   local name=$1 start=$SECONDS log="$ART/check-$1.log"
   shift
-  if "$@" >"$log" 2>&1; then
+  if ("$@") >"$log" 2>&1; then # a subshell, so an exit inside a step still prints FAIL
     echo "PASS $name ($((SECONDS - start))s)"
   else
     echo "FAIL $name ($((SECONDS - start))s) log: $log"
@@ -203,8 +203,18 @@ step() {
   fi
 }
 
+# Fresh data opens the welcome tour, and a new version opens What's new: both cover Home.
+dismiss_welcome() {
+  local screen
+  screen=$(cmd_ui)
+  case "$screen" in
+    *"Welcome to Shelf"*) cmd_tap --text Skip ;;
+    *"new @"*) cmd_tap --text Done ;;
+  esac
+}
+
 smoke() {
-  cmd_home && cmd_expect --desc Phone &&
+  cmd_home && dismiss_welcome && cmd_expect --desc Phone &&
     cmd_drawer && cmd_tap --text "Search apps" && cmd_type chro &&
     cmd_expect --desc Chrome && cmd_expect --gone --desc Clock &&
     cmd_back && cmd_back && cmd_expect --gone --desc "More options" &&

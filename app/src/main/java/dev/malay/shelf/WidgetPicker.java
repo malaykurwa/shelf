@@ -394,6 +394,7 @@ final class WidgetPicker extends FrameLayout {
             try {
                 v.updateAppWidget(new RemoteViews(info.provider.getPackageName(), info.previewLayout));
             } catch (Exception ex) {
+                U.warn(ex);
                 v.failed = true;
             }
             if (!v.failed) return new Fit(host, v, naturalW, naturalH);
@@ -404,7 +405,8 @@ final class WidgetPicker extends FrameLayout {
         Drawable d = null;
         try {
             d = info.loadPreviewImage(host, getResources().getDisplayMetrics().densityDpi);
-        } catch (Exception ignored) {
+        } catch (Exception ex) {
+            U.warn(ex);
             // fall through to the app icon
         }
         if (d != null) {
@@ -492,11 +494,18 @@ final class WidgetPicker extends FrameLayout {
         return appIcons.computeIfAbsent(pkg, this::loadIcon);
     }
 
-    private Drawable loadIcon(String pkg) {
+    /** The app's icon for a group key, "pkg" or "pkg#serial" (badged in another profile). */
+    private Drawable loadIcon(String group) {
+        android.content.pm.PackageManager pm = host.getPackageManager();
         try {
-            return host.getPackageManager().getApplicationIcon(pkg);
+            if (AppKey.userOf(group) == 0) return pm.getApplicationIcon(group);
+            android.os.UserHandle u = host.apps.handle(AppKey.userOf(group));
+            Drawable d = host.getSystemService(android.content.pm.LauncherApps.class)
+                    .getApplicationInfo(AppKey.pkgOf(group), 0, u).loadIcon(pm);
+            return pm.getUserBadgedIcon(d, u);
         } catch (Exception ex) {
-            return host.getPackageManager().getDefaultActivityIcon();
+            U.warn(ex);
+            return pm.getDefaultActivityIcon();
         }
     }
 

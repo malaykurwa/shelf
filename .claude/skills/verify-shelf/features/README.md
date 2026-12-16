@@ -24,5 +24,7 @@ Each file here is a recipe that proves one user-facing feature on the emulator w
 - [Pull-down search](./spotlight.md): open, scopes, calculator, Recent, row limit, contacts permission, shade, Settings button, close.
 - [Theme and settings](./theme-settings.md): light and dark mode, the Settings dialog.
 - [Widgets](./widgets.md): the picker (apps, previews, sizes, search), placing a widget by dragging, moving and resizing a placed one.
+- [Shortcut icons and pin requests](./shortcuts-pins.md): drag a shortcut out, run and unpin it, search it, accept a pin request.
+- [Profiles, dots and themed icons](./profiles-dots.md): work profile, private space, notification dots, themed icons.
 
 Not yet mapped: drag and drop of icons on the home screen, adding and removing pages. `docs/TESTING.md` sections B, E and P cover them by hand.

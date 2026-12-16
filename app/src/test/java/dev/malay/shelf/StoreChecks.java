@@ -6,7 +6,9 @@ public class StoreChecks {
     static int fails = 0;
     static void check(boolean ok, String what) { System.out.println((ok ? "PASS " : "FAIL ") + what); if (!ok) fails++; }
 
-    static Item app(Store s, String n) { return s.newApp(new ComponentName("pkg." + n, "Main")); }
+    static AppKey key(String pkg, String cls) { return new AppKey(new ComponentName(pkg, cls), 0); }
+
+    static Item app(Store s, String n) { return s.newApp(key("pkg." + n, "Main")); }
 
     static int run() {
         fails = 0;
@@ -73,32 +75,32 @@ public class StoreChecks {
         check(q9.pageCount() == 4, "page count survives save/restore (undo)");
         Store one = new Store(null);
         check(!one.removePage(0) && one.pageCount() == 1, "the last page cannot be removed");
-        q.removePackage("pkg.q1"); q.normalize();
+        q.removePackage("pkg.q1", 0); q.normalize();
         check(q.items.size() == 1 && q2.page == 0 && q.pageCount() == 4, "uninstall removes the shortcut but keeps the pages");
         // ---- widgets ----
         Store w = new Store(null);
-        Item wg = w.newWidget(new ComponentName("pkg.weather", "Widget"), 7, 4, 2);
+        Item wg = w.newWidget(key("pkg.weather", "Widget").cn, 0, 7, 4, 2);
         check(w.placeWidget(wg, 0, 5, 6) && wg.page == 0 && wg.x == 0 && wg.y == 0, "widget placed top-left (4x2)");
         check(w.at(Item.DESKTOP, 0, 3, 1, null) == wg && w.at(Item.DESKTOP, 0, 4, 1, null) == null, "widget covers its whole area only");
         Item ap = app(w, "wa");
         check(w.place(ap, Item.DESKTOP, 0, 1, 1, true, 5, 6, 5) == Store.PLACED && !(ap.x <= 3 && ap.y <= 1), "dropping an app on a widget never merges or overlaps");
-        Item wg2 = w.newWidget(new ComponentName("pkg.clock", "Widget"), 8, 5, 6);
+        Item wg2 = w.newWidget(key("pkg.clock", "Widget").cn, 0, 8, 5, 6);
         check(w.placeWidget(wg2, 0, 5, 6) && wg2.page == 1, "widget that doesn't fit spills to a new page");
         check(!w.resizeWidget(wg, 0, 0, 4, 3, 5, 6) || w.at(Item.DESKTOP, 0, 0, 2, ap) == wg, "resize only into free cells");
         check(w.resizeWidget(wg, 0, 0, 5, 2, 5, 6) && wg.spanX == 5, "resize wider into free cells");
         check(!w.resizeWidget(wg, 0, 0, 6, 2, 5, 6) && wg.spanX == 5, "resize never leaves the grid");
         Store rz = new Store(null);
-        Item rw = rz.newWidget(new ComponentName("pkg.rz", "W"), 12, 2, 2);
+        Item rw = rz.newWidget(key("pkg.rz", "W").cn, 0, 12, 2, 2);
         rz.placeWidgetAt(rw, new Store.Spot(0, 2, 2, 2, 2), 5, 6);
         check(rz.resizeWidget(rw, 1, 1, 3, 3, 5, 6) && rw.x == 1 && rw.y == 1 && rw.spanX == 3 && rw.spanY == 3,
                 "growing from the left and top edges moves the widget's corner");
         // placing a new widget at a chosen spot
         Store.Spot spot = w.freeSpot(null, 0, 2, 2, 5, 6);
         check(spot != null && spot.page == 0 && w.areaFree(null, 0, spot.x, spot.y, 2, 2, 5, 6), "freeSpot finds a free 2x2 area on the page");
-        Item wg3 = w.newWidget(new ComponentName("pkg.notes", "Widget"), 9, 1, 1);
+        Item wg3 = w.newWidget(key("pkg.notes", "Widget").cn, 0, 9, 1, 1);
         check(w.placeWidgetAt(wg3, new Store.Spot(0, 3, 4, 2, 2), 5, 6) && wg3.x == 3 && wg3.y == 4 && wg3.spanX == 2 && wg3.spanY == 2,
                 "a widget lands exactly at the chosen spot, at the chosen size");
-        Item wg4 = w.newWidget(new ComponentName("pkg.notes", "Widget"), 10, 2, 2);
+        Item wg4 = w.newWidget(key("pkg.notes", "Widget").cn, 0, 10, 2, 2);
         check(!w.placeWidgetAt(wg4, new Store.Spot(0, 4, 4, 2, 2), 5, 6) && !w.items.contains(wg4), "a taken or off-grid spot is refused and adds nothing");
         check(w.freeSpot(null, 0, 6, 1, 5, 6) == null, "no spot for a widget wider than the grid");
         Store.Spot rt = Store.Spot.parse(new Store.Spot(2, 1, 3, 4, 2).flatten());
@@ -110,11 +112,11 @@ public class StoreChecks {
             Item back = Item.fromJson(o);
             check(back.type == Item.WIDGET && back.spanX == 5 && back.spanY == 2 && back.widgetId == 7 && "pkg.weather".equals(back.pkg), "widget survives save/load");
         } catch (Exception e) { check(false, "json round trip " + e); }
-        w.removePackage("pkg.weather");
+        w.removePackage("pkg.weather", 0);
         check(w.find(wg.id) == null, "uninstalling a widget's app removes the widget");
         // ---- drawer folders ----
         Store dr = new Store(null);
-        ComponentName ca = new ComponentName("pkg.a", "Main"), cb = new ComponentName("pkg.b", "Main"), cc = new ComponentName("pkg.c", "Main");
+        AppKey ca = key("pkg.a", "Main"), cb = key("pkg.b", "Main"), cc = key("pkg.c", "Main");
         long fid = dr.createDrawerFolder(ca, cb);
         Item df = dr.find(fid);
         check(df != null && df.container == Item.DRAWER && dr.children(fid).size() == 2, "drawer folder holds two apps");
@@ -122,7 +124,7 @@ public class StoreChecks {
         check(dr.pageCount() == 1 && dr.at(Item.DESKTOP, 0, 0, 0, null) == null, "drawer folders never appear on the home screen");
         dr.addToDrawerFolder(cc, df);
         dr.normalize();
-        check(dr.children(fid).size() == 3 && dr.children(fid).get(2).component().equals(cc), "add a third app to a drawer folder");
+        check(dr.children(fid).size() == 3 && dr.children(fid).get(2).key().equals(cc), "add a third app to a drawer folder");
         Item c3 = dr.children(fid).get(2);
         dr.items.remove(c3); dr.normalize();
         check(dr.find(fid) != null && dr.children(fid).size() == 2, "removing one of three keeps the folder");
@@ -131,7 +133,7 @@ public class StoreChecks {
         dr.items.remove(dr.children(fid).get(0)); dr.normalize();
         check(dr.find(fid) == null && dr.items.isEmpty(), "an empty drawer folder disappears");
         long f2 = dr.createDrawerFolder(ca, cb);
-        dr.removePackage("pkg.a"); dr.removePackage("pkg.b"); dr.normalize();
+        dr.removePackage("pkg.a", 0); dr.removePackage("pkg.b", 0); dr.normalize();
         check(dr.find(f2) == null, "uninstalling all its apps removes the drawer folder");
         // ---- organize mode: bulk add, undo ----
         Store bo = new Store(null);
@@ -139,7 +141,7 @@ public class StoreChecks {
         String before = bo.snapshot();
         bo.addToDrawerFolder(cb, bo.find(bank)); bo.addToDrawerFolder(cc, bo.find(bank)); bo.normalize();
         check(bo.children(bank).size() == 3 && bo.find(bank).title.equals("Banking"), "bulk add keeps order and name");
-        long fresh = bo.createDrawerFolderNamed("Games", java.util.Arrays.asList(new ComponentName("pkg.g1", "M"), new ComponentName("pkg.g2", "M")));
+        long fresh = bo.createDrawerFolderNamed("Games", java.util.Arrays.asList(key("pkg.g1", "M"), key("pkg.g2", "M")));
         check(bo.children(fresh).size() == 2 && bo.drawerFolders().size() == 2 && bo.drawerFolders().get(0).title.equals("Banking"), "named folder from selection, folders sorted by name");
         bo.restore(before); bo.normalize();
         check(bo.children(bank).size() == 1 && bo.find(fresh) == null && bo.drawerFolders().size() == 1, "undo restores the exact previous layout");
@@ -171,7 +173,7 @@ public class StoreChecks {
         check(od.drawerFolders().get(0).id == oa && od.drawerFolders().get(1).id == oc, "move later nudges one place");
         od.shiftDrawerFolder(od.find(oa), -1); od.normalize();
         check(od.drawerFolders().get(0).id == oa, "move earlier at the start is a no-op");
-        long od4 = od.createDrawerFolderNamed("Aaa", java.util.Arrays.asList(new ComponentName("pkg.d", "M")));
+        long od4 = od.createDrawerFolderNamed("Aaa", java.util.Arrays.asList(key("pkg.d", "M")));
         check(od.drawerFolders().get(3).id == od4, "a new folder goes to the end");
         od.items.remove(od.find(oa).id == oa ? od.children(oa).get(0) : null); od.normalize();
         check(od.drawerFolders().size() == 3 && od.drawerFolders().get(0).id == oc && od.drawerFolders().get(2).id == od4, "deleting a folder keeps the others' order");
@@ -184,7 +186,7 @@ public class StoreChecks {
         gs.place(g3, Item.DESKTOP, 0, 3, 1, false, 5, 6, 5);
         gs.place(g4, Item.DOCK, 0, 4, 0, false, 5, 6, 5);
         gs.place(g5, Item.DOCK, 0, 0, 0, false, 5, 6, 5);
-        Item gw = gs.newWidget(new ComponentName("pkg.w", "W"), 3, 5, 3);
+        Item gw = gs.newWidget(key("pkg.w", "W").cn, 0, 3, 5, 3);
         gs.placeWidget(gw, 0, 5, 6);
         gs.fitToGrid(3, 4, 3); gs.normalize();
         boolean inside = true;
@@ -263,23 +265,23 @@ public class StoreChecks {
         check(rv.snapshot().equals(before3) && rv.pages == 1, "a damaged snapshot changes nothing (undo is all-or-nothing)");
         Store fg = new Store(null);
         for (int i = 0; i < 12; i++) fg.place(app(fg, "s" + i), Item.DESKTOP, 0, i % 5, i / 5, false, 5, 6, 5);
-        Item bigw = fg.newWidget(new ComponentName("pkg.big", "W"), 11, 5, 3);
+        Item bigw = fg.newWidget(key("pkg.big", "W").cn, 0, 11, 5, 3);
         fg.placeWidget(bigw, 0, 5, 6);
         fg.fitToGrid(3, 3, 3); fg.normalize();
         boolean allPlaced = true;
         for (Item i : fg.items) if (i.container == Item.UNPLACED) allPlaced = false;
         check(allPlaced && fg.items.size() == 13, "shrinking the grid never leaves an item unplaced or lost");
         Store pk = new Store(null);
-        Item pw = pk.newWidget(new ComponentName("pkg.wid", "W"), 42, 2, 2);
+        Item pw = pk.newWidget(key("pkg.wid", "W").cn, 0, 42, 2, 2);
         pk.placeWidget(pw, 0, 5, 6);
         Item pa = app(pk, "pa");
         pk.place(pa, Item.DESKTOP, 0, 4, 5, false, 5, 6, 5);
         pk.drawerOrder.addAll(java.util.Arrays.asList("a:pkg.wid/W", "a:pkg.other/M"));
-        java.util.ArrayList<Integer> ids = pk.removePackage("pkg.wid");
+        java.util.ArrayList<Integer> ids = pk.removePackage("pkg.wid", 0);
         check(ids.size() == 1 && ids.get(0) == 42 && pk.find(pw.id) == null && pk.drawerOrder.toString().equals("[a:pkg.other/M]"),
                 "uninstall returns the widget ids and forgets the app in the drawer order");
         Store wp = new Store(null);
-        Item w1 = wp.newWidget(new ComponentName("pkg.a", "W"), 1, 2, 2), w2 = wp.newWidget(new ComponentName("pkg.b", "W"), 2, 2, 2);
+        Item w1 = wp.newWidget(key("pkg.a", "W").cn, 0, 1, 2, 2), w2 = wp.newWidget(key("pkg.b", "W").cn, 0, 2, 2, 2);
         wp.place(w1, Item.DESKTOP, 0, 0, 0, false, 5, 6, 5);
         wp.place(w2, Item.DESKTOP, 0, 1, 1, false, 5, 6, 5);
         check(!(w2.page == 0 && w2.x < 2 && w2.y < 2), "place() never lets a widget overlap another widget");
@@ -294,14 +296,14 @@ public class StoreChecks {
         long rb = r2.createDrawerFolderNamed("B", java.util.Arrays.asList(cc));
         r2.addToDrawerFolder(ca, r2.find(rb)); r2.normalize();
         int inA = 0, inB = 0, copies = 0;
-        for (Item i : r2.items) if (i.container == Item.IN_FOLDER && ca.equals(i.component())) { copies++; if (i.folderId == ra) inA++; if (i.folderId == rb) inB++; }
+        for (Item i : r2.items) if (i.container == Item.IN_FOLDER && ca.equals(i.key())) { copies++; if (i.folderId == ra) inA++; if (i.folderId == rb) inB++; }
         check(copies == 1 && inB == 1 && inA == 0, "an app can only be in one drawer folder");
         r2.addToDrawerFolder(ca, r2.find(rb)); r2.normalize();
         int again = 0;
-        for (Item i : r2.items) if (i.container == Item.IN_FOLDER && ca.equals(i.component())) again++;
+        for (Item i : r2.items) if (i.container == Item.IN_FOLDER && ca.equals(i.key())) again++;
         check(again == 1, "adding an app to the folder it is already in does not duplicate it");
         Store r3 = new Store(null);
-        r3.drawerOrder.addAll(java.util.Arrays.asList("a:" + ca.flattenToString(), "a:" + cb.flattenToString(), "a:" + cc.flattenToString()));
+        r3.drawerOrder.addAll(java.util.Arrays.asList(Store.keyOf(ca), Store.keyOf(cb), Store.keyOf(cc)));
         long rf = r3.createDrawerFolderNamed("N", java.util.Arrays.asList(cb));
         check(r3.drawerOrder.indexOf("f:" + rf) == 1, "in a free order a new folder takes the place of its first app");
         // ---- folder names from app categories ----
@@ -312,16 +314,102 @@ public class StoreChecks {
                 android.content.pm.ApplicationInfo.CATEGORY_UNDEFINED).equals("Folder"), "uncategorised apps fall back to Folder");
         Store n1 = new Store(null);
         n1.namer = new Store.Namer() {
-            @Override public String name(ComponentName a, ComponentName b) { return a.getPackageName() + "+" + b.getPackageName(); }
+            @Override public String name(AppKey a, AppKey b) { return a.cn.getPackageName() + "+" + b.cn.getPackageName(); }
         };
         Item na = app(n1, "x"), nb = app(n1, "y");
         n1.place(na, Item.DESKTOP, 0, 1, 1, false, 5, 6, 5);
         check(n1.place(nb, Item.DESKTOP, 0, 1, 1, true, 5, 6, 5) == Store.NEW_FOLDER
                 && n1.find(n1.lastFolderId).title.equals("pkg.y+pkg.x"), "home merge names the folder (dragged, target)");
-        long nd = n1.createDrawerFolder(new ComponentName("pkg.p", "M"), new ComponentName("pkg.q", "M"));
+        long nd = n1.createDrawerFolder(key("pkg.p", "M"), key("pkg.q", "M"));
         check(n1.find(nd).title.equals("pkg.p+pkg.q"), "drawer merge names the folder");
+        profilesAndShortcuts();
+        try { backups(); } catch (Exception e) { check(false, "backups: " + e); }
+        try { aliases(); } catch (Exception e) { check(false, "aliases: " + e); }
         System.out.println(fails == 0 ? "ALL PASSED" : fails + " FAILED");
         return fails;
+    }
+
+    /** Profiles keep the same app apart; pinned shortcuts are icons; old layouts still load. */
+    private static void aliases() throws Exception {
+        Store s = new Store(null);
+        Item sc = s.newShortcut("pkg.mail", "compose", 0, "Compose");
+        s.place(sc, Item.DESKTOP, 0, 1, 1, false, 5, 6, 5);
+        s.setAlias(sc, "  Write mail ");
+        check("Write mail".equals(sc.alias), "a shortcut's own name is trimmed and kept");
+        Store back = new Store(null);
+        back.restore(s.snapshot());
+        check("Write mail".equals(back.items.get(0).alias) && "Compose".equals(back.items.get(0).title),
+                "the name survives saving, and the app's own name is still there under it");
+        s.setAlias(sc, "   ");
+        check(sc.alias == null, "a blank name goes back to the app's own");
+        Backup.Contents b = Backup.read(Backup.write(back, null));
+        Store again = new Store(null);
+        again.restore(b.layout);
+        check("Write mail".equals(again.items.get(0).alias), "a backup keeps shortcut names");
+    }
+
+    private static void backups() throws Exception {
+        Store s = new Store(null);
+        Item a = s.newApp(key("pkg.mail", "Main"));
+        s.place(a, Item.DESKTOP, 0, 2, 3, false, 5, 6, 5);
+        Item w = s.newWidget(key("pkg.mail", "Main").cn, 0, 7, 2, 2);
+        s.placeWidget(w, 0, 5, 6);
+        s.drawerOrder.add(Store.keyOf(key("pkg.mail", "Main")));
+        Backup.Contents b = Backup.read(Backup.write(s, null));
+        check(b.widgets == 1, "a backup counts the widgets it leaves out");
+        Store back = new Store(null);
+        back.restore(b.layout);
+        check(back.items.size() == 1 && back.items.get(0).type == Item.APP && back.items.get(0).x == 2
+                && back.items.get(0).y == 3, "a backup brings back the icons where they were");
+        check(back.drawerOrder.equals(s.drawerOrder), "…and the drawer order");
+        boolean refused = false;
+        try { Backup.read("{\"hello\":1}"); } catch (org.json.JSONException e) { refused = true; }
+        check(refused, "a file that is not a Shelf backup is refused");
+    }
+
+    private static void profilesAndShortcuts() {
+        AppKey mine = key("pkg.mail", "Main"), work = new AppKey(mine.cn, 10);
+        check(!mine.equals(work) && !mine.flat().equals(work.flat()), "the same app in two profiles is two apps");
+        check(mine.flat().equals("pkg.mail/Main"), "the personal key is saved as before profiles existed");
+
+        Store s = new Store(null);
+        long f = s.createDrawerFolderNamed("Mail", java.util.Arrays.asList(mine, work));
+        check(s.children(f).size() == 2, "both profiles' copies can share a folder");
+        s.drawerOrder.addAll(java.util.Arrays.asList(Store.keyOf(mine), Store.keyOf(work)));
+        s.removePackage("pkg.mail", 10);
+        check(s.children(f).size() == 1 && s.children(f).get(0).key().equals(mine), "removing the work copy keeps the personal one");
+        check(s.drawerOrder.contains(Store.keyOf(mine)) && !s.drawerOrder.contains(Store.keyOf(work)), "…also in the free order");
+
+        Store w = new Store(null);
+        Item pa = w.newApp(mine), wa = w.newApp(work);
+        w.place(pa, Item.DESKTOP, 0, 0, 0, false, 5, 6, 5);
+        w.place(wa, Item.DESKTOP, 0, 1, 0, false, 5, 6, 5);
+        Item ww = w.newWidget(mine.cn, 10, 5, 2, 2);
+        w.placeWidget(ww, 0, 5, 6);
+        java.util.ArrayList<Integer> gone = w.removeUser(10);
+        check(w.items.size() == 1 && w.items.get(0) == pa && gone.equals(java.util.Arrays.asList(5)),
+                "a deleted profile takes its icons and widgets with it");
+
+        Store p = new Store(null);
+        Item sc = p.newShortcut("pkg.web", "tab", 0, "New tab"), sc2 = p.newShortcut("pkg.web", "tab2", 0, "Other");
+        p.place(sc, Item.DESKTOP, 0, 0, 0, false, 5, 6, 5);
+        check(p.place(sc2, Item.DESKTOP, 0, 0, 0, true, 5, 6, 5) == Store.NEW_FOLDER, "two shortcuts make a folder");
+        check(p.pinnedShortcuts().get("pkg.web").size() == 2, "shortcuts in folders stay pinned");
+        p.remove(sc);
+        p.normalize();
+        check(p.pinnedShortcuts().get("pkg.web").size() == 1 && sc2.container == Item.DESKTOP, "a removed shortcut is unpinned");
+        Store back = new Store(null);
+        back.restore(p.snapshot());
+        Item r = back.items.get(0);
+        check(r.type == Item.SHORTCUT && "tab2".equals(r.shortcutId) && "Other".equals(r.title) && r.key() == null,
+                "a pinned shortcut survives a save");
+        p.removePackage("pkg.web", 0);
+        check(p.items.isEmpty(), "uninstalling removes the app's shortcuts");
+
+        Store old = new Store(null);
+        old.restore("{\"next\":2,\"pages\":1,\"items\":[{\"id\":1,\"type\":0,\"container\":0,\"page\":0,\"x\":1,\"y\":2,"
+                + "\"pkg\":\"pkg.mail\",\"cls\":\"Main\"}],\"dorder\":[]}");
+        check(old.items.size() == 1 && old.items.get(0).key().equals(mine) && old.items.get(0).x == 1, "a 0.4.0 layout loads unchanged");
     }
 
     public static void main(String[] args) {

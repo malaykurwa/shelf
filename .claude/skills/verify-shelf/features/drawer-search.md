@@ -2,11 +2,14 @@
 
 Swiping up opens the app drawer: a search field, a **⋮** menu, then drawer folders and apps A-Z. Typing filters the list, including apps inside drawer folders.
 
+- `letter-strip`: with 12 or more entries, an A-Z strip (`Jump to letter`) sits at the right edge; sliding on it scrolls without closing the drawer, and it hides while searching or organizing.
+
 ## Sub-features
 
 - `drawer-open`: swipe up opens the drawer.
 - `drawer-search`: typing filters to matching apps.
 - `drawer-back`: Back clears the keyboard, then closes the drawer.
+- `drawer-hide`: hold an app > **Hide** (an icon button named Hide) removes it from the list with **UNDO**; Settings > **Hidden apps** shows it again.
 - `drawer-menu`: **⋮** lists **Organize apps**, **Sort A–Z** and **Settings**.
 
 ## How to get to it (user POV)

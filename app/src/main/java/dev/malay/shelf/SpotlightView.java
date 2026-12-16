@@ -50,11 +50,12 @@ final class SpotlightView extends FrameLayout {
     static final String ROWS_PREF = "searchRows";
     static final int ROWS_DEFAULT = 5, ROWS_MIN = 3, ROWS_MAX = 10;
     private static final int BLUR_DP = 36;
-    private static final String RECENT_PREF = "spotlightRecent";
+    private static final String RECENT_PREF = "spotlightRecent", PICKS_PREF = "spotlightPicks";
 
     private final LauncherActivity host;
     private final View behind;
     private final LinearLayout panel, list;
+    private View divider;
     private final ScrollView scroll;
     private final EditText field;
     private final EnumMap<Search.Scope, TextView> pills = new EnumMap<>(Search.Scope.class);
@@ -64,6 +65,8 @@ final class SpotlightView extends FrameLayout {
     /** What Enter runs: the first row shown. */
     private Search.Item top;
     private boolean open;
+    /** Says what letting go of a downward pull will do. */
+    private final TextView hint;
 
     private float downX, downY;
     private boolean upAllowed, downAllowed;
@@ -145,11 +148,28 @@ final class SpotlightView extends FrameLayout {
             pills.put(s, p);
         }
         pillScroll.addView(pillRow);
+        TextView shade = new TextView(host);
+        String shadeName = "Notifications";
+        shade.setText(shadeName);
+        shade.setTextSize(14);
+        shade.setTextColor(Th.text(host));
+        shade.setGravity(Gravity.CENTER);
+        shade.setPadding(U.dp(host, 14), 0, U.dp(host, 14), 0);
+        shade.setBackground(pill(Th.fill(host)));
+        shade.setOnClickListener(v -> {
+            close();
+            host.expandNotifications();
+        });
+        LinearLayout scopes = new LinearLayout(host);
+        scopes.addView(pillScroll, new LinearLayout.LayoutParams(0, -2, 1f));
+        LinearLayout.LayoutParams shlp = new LinearLayout.LayoutParams(-2, U.dp(host, 34));
+        shlp.rightMargin = U.dp(host, 12);
+        scopes.addView(shade, shlp); // outside the scroller: always in the same place
         LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-1, -2);
         plp.bottomMargin = U.dp(host, 8);
-        panel.addView(pillScroll, plp);
+        panel.addView(scopes, plp);
 
-        View divider = new View(host);
+        divider = new View(host);
         divider.setBackgroundColor(Th.divider(host));
         panel.addView(divider, new LinearLayout.LayoutParams(-1, Math.max(1, U.dp(host, 1))));
 
@@ -163,6 +183,16 @@ final class SpotlightView extends FrameLayout {
         panel.addView(scroll, new LinearLayout.LayoutParams(-1, -2));
 
         addView(panel, new LayoutParams(-1, -2, Gravity.TOP));
+
+        hint = new TextView(host);
+        hint.setTextColor(Th.text(host));
+        hint.setTextSize(14);
+        hint.setBackground(pill(Th.menuTint(host)));
+        hint.setPadding(U.dp(host, 16), U.dp(host, 8), U.dp(host, 16), U.dp(host, 8));
+        hint.setVisibility(GONE);
+        // above the keyboard: the end the panel is not at
+        addView(hint, new LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
+        setClipToPadding(false);
 
         field.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
@@ -204,6 +234,8 @@ final class SpotlightView extends FrameLayout {
         open = true;
         sources = Search.sources(host);
         scope = Search.Scope.ALL;
+        hint.setVisibility(GONE);
+        panel.setTranslationY(0);
         render();
         setVisibility(VISIBLE);
         behind.setRenderEffect(RenderEffect.createBlurEffect(U.dp(host, BLUR_DP), U.dp(host, BLUR_DP), Shader.TileMode.CLAMP));
@@ -254,13 +286,18 @@ final class SpotlightView extends FrameLayout {
         List<String> recent = recentKeys();
         if (q.isEmpty() && scope == Search.Scope.ALL) {
             renderStart(recent);
+            divider.setVisibility(list.getChildCount() > 0 ? VISIBLE : GONE); // no line over nothing
             return;
         }
         ArrayList<Search.Item> hits = new ArrayList<>();
         for (Search.Source s : scope == Search.Scope.ALL ? silentSources() : List.of(sources.get(scope))) {
             hits.addAll(s.search(q));
         }
-        for (Search.Item i : hits) if (recent.contains(i.key)) i.score += RECENT_BOOST;
+        String picks = prefs().getString(PICKS_PREF, "");
+        for (Search.Item i : hits) {
+            if (recent.contains(i.key)) i.score += RECENT_BOOST;
+            i.score += Picks.boost(picks, q, i.key); // what you opened for what you typed comes first
+        }
         hits.sort((a, b) -> a.score != b.score ? Integer.compare(b.score, a.score) : a.title.compareToIgnoreCase(b.title));
 
         ArrayList<Search.Item> rows = new ArrayList<>();
@@ -271,6 +308,7 @@ final class SpotlightView extends FrameLayout {
         if (!q.isEmpty()) rows.add(Search.web(host, q));
         if (rows.isEmpty()) list.addView(label("No results", U.dp(host, 16)));
         for (Search.Item i : rows) addRow(i);
+        divider.setVisibility(VISIBLE);
         scroll.scrollTo(0, 0);
     }
 
@@ -336,11 +374,26 @@ final class SpotlightView extends FrameLayout {
         texts.addView(sub);
         r.addView(texts, new LinearLayout.LayoutParams(0, -2, 1f));
         r.setOnClickListener(v -> run(it));
+        if (it.addToHome != null) {
+            r.setOnLongClickListener(v -> {
+                host.showResultMenu(r, () -> {
+                    close();
+                    it.addToHome.run();
+                });
+                return true;
+            });
+        }
         list.addView(r, new LinearLayout.LayoutParams(-1, U.dp(host, 58)));
     }
 
     private void run(Search.Item it) {
-        if (it.kind.remembered) remember(it.key);
+        if (it.kind.remembered) {
+            remember(it.key);
+            String typed = field.getText().toString();
+            if (!typed.trim().isEmpty()) {
+                prefs().edit().putString(PICKS_PREF, Picks.record(prefs().getString(PICKS_PREF, ""), typed, it.key)).apply();
+            }
+        }
         if (it.kind.closes) close();
         it.run.run();
     }
@@ -407,13 +460,19 @@ final class SpotlightView extends FrameLayout {
                         cancel.recycle();
                     }
                 }
-                if (swipeDir != 0) return true;
+                if (swipeDir != 0) {
+                    follow(e.getY() - downY);
+                    return true;
+                }
                 break;
             case MotionEvent.ACTION_UP:
                 if (swipeDir != 0) {
                     int dir = swipeDir;
                     swipeDir = 0;
-                    if (Math.abs(e.getY() - downY) > swipeDist) {
+                    hint.setVisibility(GONE);
+                    panel.animate().translationY(0).setDuration(160).start();
+                    // a pull is judged by where it ends, so sliding back cancels it
+                    if ((e.getY() - downY) * dir > swipeDist) {
                         close();
                         if (dir > 0) host.expandNotifications();
                     }
@@ -421,7 +480,20 @@ final class SpotlightView extends FrameLayout {
                 }
                 break;
         }
+        if (e.getActionMasked() == MotionEvent.ACTION_CANCEL && swipeDir != 0) {
+            swipeDir = 0;
+            hint.setVisibility(GONE);
+            panel.animate().translationY(0).setDuration(160).start();
+        }
         return super.dispatchTouchEvent(e);
+    }
+
+    /** While a swipe is under way the panel follows the finger, and a pull down says where it leads. */
+    private void follow(float dy) {
+        float most = U.dp(host, 24);
+        panel.setTranslationY(Math.max(-most, Math.min(most, dy * 0.4f)));
+        hint.setVisibility(dy > slop ? VISIBLE : GONE);
+        hint.setText(dy > swipeDist ? "Release for notifications" : "Pull for notifications");
     }
 
     private static boolean inside(View v, MotionEvent e) {

@@ -18,6 +18,7 @@ final class Th {
         try {
             return c.getColor(dark(c) ? android.R.color.system_accent1_300 : android.R.color.system_accent1_600);
         } catch (Throwable t) {
+            U.warn(t);
             return dark(c) ? Color.rgb(138, 180, 248) : Color.rgb(26, 115, 232);
         }
     }
@@ -28,7 +29,16 @@ final class Th {
 
     static int text(Context c) { return dark(c) ? Color.WHITE : Color.rgb(28, 27, 31); }
 
-    static int textDim(Context c) { return dark(c) ? Color.argb(150, 255, 255, 255) : Color.argb(150, 28, 27, 31); }
+    static int textDim(Context c) { return dark(c) ? Color.argb(150, 255, 255, 255) : Color.argb(172, 28, 27, 31); }
+
+    /** Solid page behind full-screen text pages (Settings, the welcome tour). */
+    static int page(Context c) { return dark(c) ? Color.rgb(18, 20, 24) : Color.rgb(236, 238, 245); }
+
+    /** Label colour on an accent-filled button. */
+    static int onAccent(Context c) { return dark(c) ? Color.rgb(18, 20, 24) : Color.WHITE; }
+
+    /** Menus sit over text (search results), so their tint is close to opaque. */
+    static int menuTint(Context c) { return dark(c) ? Color.rgb(30, 32, 40) : Color.rgb(250, 251, 255); }
 
     /** Full-screen drawer background. */
     static int surface(Context c) { return dark(c) ? Color.argb(236, 18, 20, 24) : Color.argb(240, 246, 247, 252); }

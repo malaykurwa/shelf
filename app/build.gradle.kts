@@ -10,8 +10,8 @@ android {
         applicationId = "dev.malay.shelf"
         minSdk = 33
         targetSdk = 36
-        versionCode = 4
-        versionName = "0.4.0"
+        versionCode = 5
+        versionName = "0.5.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -54,6 +54,9 @@ android {
         htmlReport = true
     }
 
+    // The release log shown in Settings is the CHANGELOG itself, copied in at build time.
+    sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/changelog"))
+
     testOptions {
         unitTests.isIncludeAndroidResources = true
     }
@@ -66,3 +69,9 @@ dependencies {
     androidTestImplementation(libs.androidx.test.junit)
     androidTestImplementation(libs.uiautomator)
 }
+
+val changelogAsset = tasks.register<Copy>("changelogAsset") {
+    from(rootProject.file("CHANGELOG.md"))
+    into(layout.buildDirectory.dir("generated/changelog"))
+}
+tasks.named("preBuild") { dependsOn(changelogAsset) }

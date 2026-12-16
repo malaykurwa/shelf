@@ -1,7 +1,6 @@
 package dev.malay.shelf;
 
 import android.app.AlertDialog;
-import android.content.ComponentName;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.graphics.Color;
@@ -51,24 +50,38 @@ import java.util.Locale;
  */
 final class AppDrawer extends FrameLayout {
     private static final int SORT_AZ = 0, SORT_NEWEST = 2;
+    /** Below this many entries the whole list is in view and a letter strip is only clutter. */
+    private static final int LETTER_STRIP_FROM = 12;
 
     private final LauncherActivity host;
     private final EditText search;
     private final TextView organizeBtn, moreBtn;
     private final LinearLayout col, topRow;
     private final GridView grid;
+    private final LetterStrip strip;
+    private final FrameLayout gridBox;
     private final ArrayList<Object> shown = new ArrayList<>();
     private final BaseAdapter adapter;
     private float downY;
     private boolean atTopOnDown, closeFired;
+    private boolean atEndOnDown;
+    /** How long the list must have rested at its end before a swipe up leaves the drawer. */
+    private static final int END_REST_MS = 400;
+    private boolean scrolling;
+    private long scrollStopped;
     private float pressX, pressY;
     private int pressPos = -1;
     private boolean searchBottom;
 
+    // the private space tab; the row shows only while there is a private space to offer
+    private final LinearLayout tabs, lockedPane;
+    private final TextView tabApps, tabPrivate, lockChip;
+    private boolean privateTab;
+
     // organize mode
     private boolean organizing;
     private int sortMode;
-    private final LinkedHashSet<ComponentName> selected = new LinkedHashSet<>();
+    private final LinkedHashSet<AppKey> selected = new LinkedHashSet<>();
     private int anchor = -1;
     private final HorizontalScrollView chipsScroll;
     private final TextView leftTxt, chipAz, chipNewest, chipAll;
@@ -160,6 +173,37 @@ final class AppDrawer extends FrameLayout {
         mlp.leftMargin = U.dp(host, 8);
         topRow.addView(moreBtn, mlp);
 
+        // ---- tabs: Apps | Private, with Lock at the far end ----
+        tabs = new LinearLayout(host);
+        tabs.setOrientation(LinearLayout.HORIZONTAL);
+        tabs.setPadding(U.dp(host, 16), U.dp(host, 2), U.dp(host, 16), U.dp(host, 6));
+        tabApps = chip("Apps", new OnClickListener() {
+            @Override public void onClick(View v) { showTab(false); }
+        }, tabs);
+        tabPrivate = chip("Private", new OnClickListener() {
+            @Override public void onClick(View v) { showTab(true); }
+        }, tabs);
+        tabs.addView(new View(host), new LinearLayout.LayoutParams(0, 0, 1f));
+        lockChip = chip("Lock", new OnClickListener() {
+            @Override public void onClick(View v) { host.setProfilePaused(host.apps.privateProfile, true); }
+        }, tabs);
+        // an action, not a third tab: outlined, with a padlock
+        GradientDrawable outline = pill(Color.TRANSPARENT, 17);
+        outline.setStroke(U.dp(host, 1), Th.accent(host));
+        lockChip.setBackground(outline);
+        lockChip.setTextColor(Th.accent(host));
+        android.graphics.drawable.Drawable padlock = host.getDrawable(R.drawable.ic_lock).mutate();
+        padlock.setTint(Th.accent(host));
+        padlock.setBounds(0, 0, U.dp(host, 16), U.dp(host, 16));
+        lockChip.setCompoundDrawables(padlock, null, null, null);
+        lockChip.setCompoundDrawablePadding(U.dp(host, 6));
+        lockedPane = new LinearLayout(host);
+        lockedPane.setGravity(Gravity.CENTER);
+        TextView unlock = chip("Unlock private space", new OnClickListener() {
+            @Override public void onClick(View v) { host.setProfilePaused(host.apps.privateProfile, false); }
+        }, lockedPane);
+        styleChip(unlock, true);
+
         // ---- organize: chips row ----
         chipsScroll = new HorizontalScrollView(host);
         chipsScroll.setHorizontalScrollBarEnabled(false);
@@ -243,6 +287,18 @@ final class AppDrawer extends FrameLayout {
         grid.setOverScrollMode(OVER_SCROLL_NEVER);
         grid.setPadding(U.dp(host, 8), U.dp(host, 4), U.dp(host, 8), U.dp(host, 8));
         grid.setClipToPadding(false);
+        grid.setOnScrollListener(new android.widget.AbsListView.OnScrollListener() {
+            @Override public void onScrollStateChanged(android.widget.AbsListView v, int state) {
+                boolean now = state != SCROLL_STATE_IDLE;
+                if (scrolling && !now) scrollStopped = android.os.SystemClock.uptimeMillis();
+                scrolling = now;
+            }
+            @Override public void onScroll(android.widget.AbsListView v, int first, int visible, int total) {}
+        });
+        strip = new LetterStrip(host, this::jumpToLetter);
+        gridBox = new FrameLayout(host);
+        gridBox.addView(grid, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        gridBox.addView(strip, new FrameLayout.LayoutParams(U.dp(host, 20), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.END));
 
         // ---- undo snackbar ----
         snack = new LinearLayout(host);
@@ -256,7 +312,7 @@ final class AppDrawer extends FrameLayout {
         snackMsg.setTextSize(14);
         snack.addView(snackMsg, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         TextView undo = new TextView(host);
-        undo.setText("UNDO");
+        undo.setText("Undo");
         undo.setTextColor(Color.rgb(138, 180, 248));
         undo.setTextSize(14);
         undo.setGravity(Gravity.CENTER);
@@ -290,10 +346,12 @@ final class AppDrawer extends FrameLayout {
                 if (e instanceof Item) {
                     v.setChecked(false);
                     v.bindFolder((Item) e, host.previewFor((Item) e));
+                    v.setDotKeys(host.dotKeys(host.store.children(((Item) e).id)));
                 } else {
                     Apps.App a = (Apps.App) e;
                     v.bindApp(null, a.label, a.icon);
-                    v.setChecked(organizing && selected.contains(a.cn));
+                    v.setChecked(organizing && selected.contains(a.key));
+                    v.setDotKeys(AppKey.pkg(a.key.cn.getPackageName(), a.key.user));
                 }
                 return v;
             }
@@ -307,7 +365,7 @@ final class AppDrawer extends FrameLayout {
                 } else if (e instanceof Item) {
                     host.openFolder((Item) e, v);
                 } else {
-                    host.launchApp(((Apps.App) e).cn, v);
+                    host.launchApp(((Apps.App) e).key, v);
                 }
             }
         });
@@ -325,7 +383,7 @@ final class AppDrawer extends FrameLayout {
         search.setOnEditorActionListener(new TextView.OnEditorActionListener() {
             @Override public boolean onEditorAction(TextView v, int action, android.view.KeyEvent ev) {
                 if (!organizing && !shown.isEmpty() && shown.get(0) instanceof Apps.App) {
-                    host.launchApp(((Apps.App) shown.get(0)).cn, null);
+                    host.launchApp(((Apps.App) shown.get(0)).key, null);
                 }
                 return true;
             }
@@ -340,18 +398,25 @@ final class AppDrawer extends FrameLayout {
                 ViewGroup.LayoutParams.MATCH_PARENT, U.dp(host, 52));
         if (searchBottom) tlp.setMargins(U.dp(host, 16), U.dp(host, 6), U.dp(host, 16), U.dp(host, 10));
         else tlp.setMargins(U.dp(host, 16), U.dp(host, 12), U.dp(host, 16), U.dp(host, 8));
-        if (!searchBottom) col.addView(topRow, tlp);
+        if (!searchBottom) {
+            col.addView(topRow, tlp);
+            col.addView(tabs);
+        }
         col.addView(chipsScroll, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         plp.setMargins(U.dp(host, 12), 0, U.dp(host, 12), U.dp(host, 4));
         col.addView(trayPanel, plp);
-        col.addView(grid, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        col.addView(gridBox, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        col.addView(lockedPane, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, U.dp(host, 48));
         slp.setMargins(U.dp(host, 16), U.dp(host, 4), U.dp(host, 16), U.dp(host, 6));
         col.addView(snack, slp);
-        if (searchBottom) col.addView(topRow, tlp);
+        if (searchBottom) { // within thumb reach, like the search box
+            col.addView(tabs);
+            col.addView(topRow, tlp);
+        }
     }
 
     /** Setting: search bar at the bottom (thumb reach) or the top. */
@@ -398,12 +463,13 @@ final class AppDrawer extends FrameLayout {
     void rebuild() {
         String q = search.getText().toString().trim().toLowerCase(Locale.getDefault());
         shown.clear();
-        HashSet<ComponentName> members = host.store.drawerMembers();
+        refreshTabs();
+        HashSet<AppKey> members = host.store.drawerMembers();
         if (organizing) {
             int left = 0;
             ArrayList<Apps.App> list = new ArrayList<>();
             for (Apps.App a : host.apps.list) {
-                if (members.contains(a.cn)) continue;
+                if (members.contains(a.key)) continue;
                 left++;
                 if (q.isEmpty() || a.label.toLowerCase(Locale.getDefault()).contains(q)) list.add(a);
             }
@@ -416,30 +482,80 @@ final class AppDrawer extends FrameLayout {
             unsortedLeft = left;
             // drop ticks for apps that are no longer installed
             selected.retainAll(installedSet());
-        } else if (q.isEmpty()) {
+        } else if (q.isEmpty() && !privateTab) {
             shown.addAll(autoOrder());
             applyFreeOrder(shown);
         } else {
-            for (Apps.App a : host.apps.list) {
+            for (Apps.App a : privateTab ? host.apps.privateList : host.apps.list) {
                 if (a.label.toLowerCase(Locale.getDefault()).contains(q)) shown.add(a);
             }
         }
         adapter.notifyDataSetChanged();
+        updateStrip(q.isEmpty());
         if (organizing) refreshOrganizeUi();
+    }
+
+    private String labelOf(Object e) {
+        return e instanceof Item ? ((Item) e).title : ((Apps.App) e).label;
+    }
+
+    /** The A-Z strip is for a long list in its normal view: not while searching or organizing. */
+    private void updateStrip(boolean noQuery) {
+        boolean on = noQuery && !organizing && shown.size() >= LETTER_STRIP_FROM;
+        strip.setVisibility(on ? VISIBLE : GONE);
+        if (!on) return;
+        boolean[] present = new boolean[LetterStrip.SLOTS];
+        for (Object e : shown) present[LetterStrip.slot(labelOf(e))] = true;
+        strip.setPresent(present);
+    }
+
+    /** The first entry under the letter; a letter with none goes to the next one that has some. */
+    private void jumpToLetter(int slot) {
+        int best = LetterStrip.SLOTS, at = -1;
+        for (int i = 0; i < shown.size(); i++) {
+            int s = LetterStrip.slot(labelOf(shown.get(i)));
+            if (s >= slot && s < best) {
+                best = s;
+                at = i;
+            }
+        }
+        if (at >= 0) grid.setSelection(at);
+        else grid.setSelection(shown.size() - 1);
     }
 
     private int unsortedLeft;
 
+    private void showTab(boolean isPrivate) {
+        if (privateTab == isPrivate) return;
+        privateTab = isPrivate;
+        search.setText(""); // rebuilds
+        grid.setSelection(0);
+    }
+
+    private void refreshTabs() {
+        boolean offered = host.apps.privateProfile != null && !host.apps.privateHidden;
+        if (!offered || organizing) privateTab = false;
+        tabs.setVisibility(offered && !organizing ? VISIBLE : GONE);
+        styleChip(tabApps, !privateTab);
+        tabApps.setSelected(!privateTab);
+        styleChip(tabPrivate, privateTab);
+        tabPrivate.setSelected(privateTab);
+        boolean locked = privateTab && host.apps.privateLocked;
+        lockChip.setVisibility(privateTab && !locked ? VISIBLE : GONE);
+        lockedPane.setVisibility(locked ? VISIBLE : GONE);
+        grid.setVisibility(locked ? GONE : VISIBLE);
+    }
+
     /** Automatic order: folders in their own order, then apps A-Z. */
     private ArrayList<Object> autoOrder() {
         ArrayList<Object> base = new ArrayList<>(host.store.drawerFolders());
-        HashSet<ComponentName> members = host.store.drawerMembers();
-        for (Apps.App a : host.apps.list) if (!members.contains(a.cn)) base.add(a);
+        HashSet<AppKey> members = host.store.drawerMembers();
+        for (Apps.App a : host.apps.list) if (!members.contains(a.key)) base.add(a);
         return base;
     }
 
     static String keyOfEntry(Object o) {
-        return o instanceof Item ? Store.keyOf((Item) o) : Store.keyOf(((Apps.App) o).cn);
+        return o instanceof Item ? Store.keyOf((Item) o) : Store.keyOf(((Apps.App) o).key);
     }
 
     /** Keys of the drawer exactly as it looks right now (so a reorder never makes anything jump). */
@@ -463,21 +579,21 @@ final class AppDrawer extends FrameLayout {
         });
     }
 
-    private HashSet<ComponentName> installedSet() {
-        HashSet<ComponentName> s = new HashSet<>();
-        for (Apps.App a : host.apps.list) s.add(a.cn);
+    private HashSet<AppKey> installedSet() {
+        HashSet<AppKey> s = new HashSet<>();
+        for (Apps.App a : host.apps.list) s.add(a.key);
         return s;
     }
 
     // ---- selection API used by the folder popup and by drag & drop ----
 
-    boolean isTicked(ComponentName cn) { return selected.contains(cn); }
+    boolean isTicked(AppKey k) { return selected.contains(k); }
 
     int tickedCount() { return selected.size(); }
 
     /** Tick / untick an app (used for apps inside an open folder). */
-    void toggleTick(ComponentName cn) {
-        if (!selected.remove(cn)) selected.add(cn);
+    void toggleTick(AppKey k) {
+        if (!selected.remove(k)) selected.add(k);
         refreshOrganizeUi();
     }
 
@@ -508,16 +624,16 @@ final class AppDrawer extends FrameLayout {
     }
 
     /** An app was dropped on a tile. Dragging a ticked app carries every ticked app along. */
-    void handleTrayDrop(Object target, ComponentName dragged) {
-        ArrayList<ComponentName> list = new ArrayList<>();
+    void handleTrayDrop(Object target, AppKey dragged) {
+        ArrayList<AppKey> list = new ArrayList<>();
         if (selected.contains(dragged)) list.addAll(usableSelection()); else list.add(dragged);
         if (target instanceof Item) moveToFolder(list, (Item) target);
         else promptNewFolder(list);
     }
 
     /** Dragged out of an open folder and dropped on the list: back to the plain list. */
-    void handleTakeOut(ComponentName dragged) {
-        ArrayList<ComponentName> list = new ArrayList<>();
+    void handleTakeOut(AppKey dragged) {
+        ArrayList<AppKey> list = new ArrayList<>();
         if (selected.contains(dragged)) list.addAll(usableSelection()); else list.add(dragged);
         takeOut(list);
     }
@@ -527,13 +643,13 @@ final class AppDrawer extends FrameLayout {
         takeOut(usableSelection());
     }
 
-    private void takeOut(ArrayList<ComponentName> list) {
-        HashSet<ComponentName> members = host.store.drawerMembers();
-        ArrayList<ComponentName> real = new ArrayList<>();
-        for (ComponentName cn : list) if (members.contains(cn)) real.add(cn);
+    private void takeOut(ArrayList<AppKey> list) {
+        HashSet<AppKey> members = host.store.drawerMembers();
+        ArrayList<AppKey> real = new ArrayList<>();
+        for (AppKey k : list) if (members.contains(k)) real.add(k);
         if (real.isEmpty()) return;
         String snap = host.store.snapshot();
-        for (ComponentName cn : real) host.store.removeFromDrawerFolders(cn);
+        for (AppKey k : real) host.store.removeFromDrawerFolders(k);
         finishBulk(snap, real.size() + (real.size() == 1 ? " app" : " apps") + " removed from folder");
     }
 
@@ -636,7 +752,7 @@ final class AppDrawer extends FrameLayout {
 
     private void onOrganizeTap(int pos, View v) {
         Apps.App a = (Apps.App) shown.get(pos);
-        if (!selected.remove(a.cn)) selected.add(a.cn);
+        if (!selected.remove(a.key)) selected.add(a.key);
         anchor = pos;
         backArmed = false;
         v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
@@ -645,7 +761,7 @@ final class AppDrawer extends FrameLayout {
 
     private boolean allShownSelected() {
         if (shown.isEmpty()) return false;
-        for (Object o : shown) if (!(o instanceof Apps.App) || !selected.contains(((Apps.App) o).cn)) return false;
+        for (Object o : shown) if (!(o instanceof Apps.App) || !selected.contains(((Apps.App) o).key)) return false;
         return true;
     }
 
@@ -653,8 +769,8 @@ final class AppDrawer extends FrameLayout {
         boolean all = allShownSelected();
         for (Object o : shown) {
             if (!(o instanceof Apps.App)) continue;
-            ComponentName cn = ((Apps.App) o).cn;
-            if (all) selected.remove(cn); else selected.add(cn);
+            AppKey k = ((Apps.App) o).key;
+            if (all) selected.remove(k); else selected.add(k);
         }
         refreshOrganizeUi();
     }
@@ -677,10 +793,14 @@ final class AppDrawer extends FrameLayout {
 
     private void rebuildTray() {
         tray.removeAllViews();
+        float icon = 44 * host.iconScale; // folders grow with the Icon size setting, like everything else
+        ViewGroup.LayoutParams tlp = trayScroll.getLayoutParams();
+        tlp.height = U.dp(host, 44 + icon);
+        trayScroll.setLayoutParams(tlp);
         for (final Item f : host.store.drawerFolders()) {
             IconView v = new IconView(host);
             v.setOnSurface();
-            v.setIconSize(U.dp(host, 44));
+            v.setIconSize(U.dp(host, icon));
             v.setCompact(true);
             v.bindFolder(f, host.previewFor(f));
             v.setOnClickListener(new OnClickListener() {
@@ -695,25 +815,25 @@ final class AppDrawer extends FrameLayout {
                 }
             });
             v.setTag(f);
-            tray.addView(v, new LinearLayout.LayoutParams(U.dp(host, 76), U.dp(host, 82)));
+            tray.addView(v, new LinearLayout.LayoutParams(U.dp(host, Math.max(76, icon + 24)), U.dp(host, 38 + icon)));
         }
     }
 
-    private ArrayList<ComponentName> usableSelection() {
-        ArrayList<ComponentName> out = new ArrayList<>();
-        for (ComponentName cn : selected) if (host.apps.get(cn) != null) out.add(cn);
+    private ArrayList<AppKey> usableSelection() {
+        ArrayList<AppKey> out = new ArrayList<>();
+        for (AppKey k : selected) if (host.apps.get(k) != null) out.add(k);
         return out;
     }
 
     /** Move apps into a folder, taking them out of any other drawer folder first. */
-    private void moveToFolder(ArrayList<ComponentName> list, Item folder) {
+    private void moveToFolder(ArrayList<AppKey> list, Item folder) {
         if (list.isEmpty()) return;
         String snap = host.store.snapshot();
-        for (ComponentName cn : list) host.store.addOrMoveToDrawerFolder(cn, folder);
+        for (AppKey k : list) host.store.addOrMoveToDrawerFolder(k, folder);
         finishBulk(snap, list.size() + (list.size() == 1 ? " app" : " apps") + " → " + folder.title);
     }
 
-    private void promptNewFolder(final ArrayList<ComponentName> toMove) {
+    private void promptNewFolder(final ArrayList<AppKey> toMove) {
         if (toMove.isEmpty()) {
             Toast.makeText(host, "Select some apps first", Toast.LENGTH_SHORT).show();
             return;
@@ -822,6 +942,7 @@ final class AppDrawer extends FrameLayout {
     /** Clear the search box and hide the keyboard (called when the drawer closes). */
     void reset() {
         exitOrganize();
+        privateTab = false; // never what the drawer opens on
         search.setText("");
         search.clearFocus();
         hideKeyboard();
@@ -833,17 +954,20 @@ final class AppDrawer extends FrameLayout {
         return grid.getFirstVisiblePosition() == 0 && grid.getChildAt(0).getTop() >= grid.getPaddingTop();
     }
 
-    /** Pull down from the top of the list to dismiss; also drives the quick lift. */
+    /** Pull down from the top of the list, or up from its end, to go home; also drives the quick lift. */
     @Override
     public boolean dispatchTouchEvent(MotionEvent e) {
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 downY = e.getRawY();
                 atTopOnDown = gridAtTop();
-                closeFired = false;
+                // at the end and at rest: a quick second flick after scrolling there must not leave
+                atEndOnDown = !grid.canScrollList(1) && !scrolling
+                        && android.os.SystemClock.uptimeMillis() - scrollStopped > END_REST_MS;
+                closeFired = strip.hit(e.getRawX(), e.getRawY()); // sliding along the strip must not close the drawer
                 pressX = e.getRawX();
                 pressY = e.getRawY();
-                pressPos = positionAt(pressX, pressY);
+                pressPos = strip.hit(pressX, pressY) ? -1 : positionAt(pressX, pressY); // the strip is not an icon
                 removeCallbacks(lift);
                 if (pressPos >= 0) postDelayed(lift, organizing ? 450 : 250); // a slow tap while organizing still ticks
                 break;
@@ -858,10 +982,12 @@ final class AppDrawer extends FrameLayout {
                     removeCallbacks(lift);
                     pressPos = -1;
                 }
-                if (!organizing && !closeFired && atTopOnDown && gridAtTop()
-                        && e.getRawY() - downY > U.dp(host, 110)) {
+                float travel = e.getRawY() - downY;
+                // a swipe that scrolls the list is never also a dismiss: it must start at that end
+                if (!organizing && !closeFired && (atTopOnDown && gridAtTop() && travel > U.dp(host, 110)
+                        || atEndOnDown && !grid.canScrollList(1) && -travel > U.dp(host, 110))) {
                     closeFired = true;
-                    host.closeDrawer();
+                    host.closeDrawer(travel < 0);
                 }
                 break;
         }

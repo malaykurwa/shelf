@@ -28,6 +28,8 @@ final class IconView extends View {
     private final TextPaint text = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final RectF r = new RectF();
     private boolean checked;
+    /** {@link AppKey#pkg} of what this icon stands for (a folder: of everything inside). */
+    private String[] dotKeys = {};
     private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
     private float downX, downY;
     private final float moveSlop;
@@ -70,6 +72,8 @@ final class IconView extends View {
         }
         return super.onTouchEvent(e);
     }
+
+    void setDotKeys(String... keys) { dotKeys = keys; invalidate(); }
 
     void setIconSize(float px) { iconSize = px; invalidate(); }
 
@@ -172,6 +176,8 @@ final class IconView extends View {
             c.drawRoundRect(r, iconSize * 0.34f, iconSize * 0.34f, ring);
         }
         drawArt(c, left, top, iconSize);
+        int waiting = checked ? 0 : DotService.count(dotKeys);
+        if (waiting > 0) drawBadge(c, left, top, waiting);
         if (checked) {
             float br = U.dp(getContext(), 10), bx = left + iconSize + U.dp(getContext(), 1), by = top;
             ring.setStyle(Paint.Style.FILL);
@@ -188,5 +194,29 @@ final class IconView extends View {
             CharSequence s = TextUtils.ellipsize(label, text, w - U.dp(getContext(), 6), TextUtils.TruncateAt.END);
             c.drawText(s, 0, s.length(), w / 2f, top + iconSize + gap - text.ascent(), text);
         }
+    }
+
+    /** A dot on the icon's top right corner, or a pill with the number when the user asked for counts. */
+    private void drawBadge(Canvas c, float left, float top, int waiting) {
+        boolean count = DotService.showCount;
+        float radius = iconSize * (count ? 0.18f : 0.11f), edge = U.dp(getContext(), 1.5f);
+        String n = waiting > 99 ? "99+" : String.valueOf(waiting);
+        ring.setStyle(Paint.Style.FILL);
+        ring.setTextSize(radius * 1.3f);
+        ring.setTextAlign(Paint.Align.CENTER);
+        ring.setFakeBoldText(true);
+        float width = count ? Math.max(radius * 2, ring.measureText(n) + radius) : radius * 2;
+        float right = left + iconSize, cy = top + radius;
+        r.set(right - width, cy - radius, right, cy + radius);
+        r.inset(-edge, -edge);
+        ring.setColor(Color.WHITE);
+        c.drawRoundRect(r, r.height() / 2, r.height() / 2, ring);
+        r.inset(edge, edge);
+        ring.setColor(Th.accent(getContext()));
+        c.drawRoundRect(r, radius, radius, ring);
+        if (!count) return;
+        // the accent is pale in dark mode and deep in light
+        ring.setColor(Th.dark(getContext()) ? Color.BLACK : Color.WHITE);
+        c.drawText(n, r.centerX(), r.centerY() - (ring.ascent() + ring.descent()) / 2, ring);
     }
 }

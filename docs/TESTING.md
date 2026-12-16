@@ -25,8 +25,9 @@ Pass = the **Expected** column happens and nothing crashes (no `AndroidRuntime` 
 |---|------|----------|
 | N1 | Long-press any app | **Frosted** menu: app name with round icon buttons (App info / Remove / Uninstall in red; Add to Home / Add to dock where they apply), the app's shortcuts below. Text is clearly readable over a busy wallpaper |
 | N2 | Switch Android between dark and light mode | Drawer, menus, folder card, Organize bar all follow it immediately (screen rebuilds once); light mode has dark text and dark status-bar icons while the drawer is open |
-| N3 | Settings (long-press empty home space, or drawer ⋮) | One dialog: home columns/rows, drawer columns, icon size, **Search bar at the bottom** checkbox, Wallpaper & style, Default home app |
-| N4 | Search bar at the bottom: tap it | It rides up with the keyboard smoothly and the list shrinks above it; Back closes the keyboard first, then the drawer |
+| N3 | Settings (long-press empty home space, or drawer ⋮) | A full page in sections, each setting with a line saying what it does. The grid has a live picture; changes apply when you let go, no Apply button. Back closes it. **Reset to defaults** at the bottom |
+| N4 | Pull down for search, pull down again (slide back to cancel, then release past the label); tap **Notifications**; open a folder high on the screen | The pull labels itself and opens notifications, as does the button. The folder card opens next to its icon |
+| N4b | Drawer search bar at the bottom: tap it | It rides up with the keyboard smoothly and the list shrinks above it; Back closes the keyboard first, then the drawer |
 | N5 | Home long-press menu | Only: Add page, Remove this page (if more than one), Widgets, Settings |
 | N6 | Page dots | Display only: tapping them does nothing, there is no "+" |
 | N7 | Organize: chips | Only **A-Z, Newest, Select all** (no Color, no Range) |
@@ -38,6 +39,30 @@ Pass = the **Expected** column happens and nothing crashes (no `AndroidRuntime` 
 | N13 | Home: long-press a widget and drag it, also on the widget's own buttons (a search bar, a clock face) | Widget lifts instead of opening its app, an outline shows where it will land (dim if blocked), page flips at the edge; releasing on free cells moves it; otherwise "No room there". Menu shows Resize / Remove |
 | N14 | Home: long-press an app -> **Add to dock** | Goes to the first free dock slot; "The dock is full" when none |
 | N15 | Drag an app into the dock repeatedly (10 tries, also releasing near the dock's top edge) | Lands in the dock every time |
+
+### S. Shortcuts, profiles, dots and icons
+| # | Step | Expected |
+|---|------|----------|
+| S8 | Hold Chrome, then hold **New tab** in the menu and drag it to the home screen | An icon with Chrome's icon in its corner lands where you let go; tap opens a new tab; it survives a restart |
+| S9 | In Chrome, open a page > ⋮ > **Add to Home screen** | "Add to Home screen?"; after **Add** the icon is on home |
+| S10 | In an app that offers "Add widget", use it | Same confirmation; the widget is on home |
+| S11 | Pull down and type a shortcut's name | It is listed with its app; tapping runs it |
+| S12 | With a work profile: open the drawer, add a work app to home, drawer ⋮ > **Pause work apps** | Work icons have a briefcase; paused ones are grey and offer to turn work apps on; nothing is lost after a restart |
+| S13 | With private space: open the drawer > **Private**, then **Lock** and **Unlock private space** (with a screen lock) | Only private apps on that tab, none on **Apps**; their menu has App info and Uninstall only; the drawer reopens on **Apps** |
+| S14 | Settings > **Notification dots**, grant access, get a notification; then dismiss it | A dot on the icon (and its folder), gone after dismissing. With **Show notification count** ticked, the number instead |
+| S15 | Settings > **Themed icons**, then switch dark mode | Icons with a monochrome layer follow wallpaper colours in light and dark |
+| S16 | Hold a widget that has a setup screen > **Widget settings** | Its setup opens again; the widget stays where it was |
+| S17 | Settings > **Private space** (Android 16) | Android's private space setup opens, or its settings once set up |
+| S18 | Hold an icon > **Remove**; do the same to a widget | "Removed ..." with **UNDO** for 7 s; UNDO puts it back where it was (the widget keeps its settings) |
+| S20 | Drawer > hold an app > **Hide** | The app leaves the drawer with **UNDO**; search still finds it; Settings > **Hidden apps** lists it, **Show** brings it back; a layout backup keeps it hidden |
+| S21 | Pull-down search: type `80+20%`, `stetings`; hold a result > **Add to Home** | `= 96`; Settings is found; the icon lands on the current page |
+| S22 | Search `c`, open the app that is not first; search `c` again | That app is first now |
+| S23 | Hold a pinned shortcut icon > **Rename** | Your name shows and stays, even if the app updates the shortcut's own name |
+| S24 | An archived app (Play Store archiving) in the drawer | A small download badge; tapping it restores the app |
+| S25 | Fresh install, or Settings > Welcome tour | Three steps (Next, Next, Start); Skip and Back leave it; it does not return on relaunch; the set-up step opens notification access; when Shelf is not the home app its main button is Set as home app (Not now skips) |
+| S26 | Lock layout on, then hold a home icon and a widget | Nothing lifts; a toast says the layout is locked; Unlock layout restores the menu |
+| S27 | A drawer with 12 or more entries: slide along the A-Z strip | The list jumps to each letter and the drawer stays open; hidden while searching |
+| S19 | Settings > **Back up layout** (a dated file appears in Documents/Shelf), change the home screen, then **Restore layout** with that file | The icons are back where they were, with **UNDO**; a widget in the file is not restored |
 
 ### A. Start-up and system
 | # | Step | Expected |
@@ -84,7 +109,7 @@ Pass = the **Expected** column happens and nothing crashes (no `AndroidRuntime` 
 |---|---|---|
 | D1 | Swipe up on the home screen and on the dock | Drawer slides up, apps alphabetical |
 | D2 | Type in the search box | List filters; keyboard action launches the first result |
-| D3 | Pull down from the top of the list / press Back | Drawer closes |
+| D3 | Pull down from the top of the list / swipe up once the list is at its end / press Back | Drawer closes; a swipe that only scrolls the list does not close it, nor does a second flick made right as it reaches the end |
 | D4 | Tap an app | App opens, drawer closes |
 | D5 | Press-and-hold an app **without moving** | Glass menu next to the app: Add to Home screen / App info / Uninstall. **Nothing is placed on the home screen by itself** |
 | D6 | Choose Add to Home screen | Icon appears on the current page in the first free cell |
@@ -184,7 +209,7 @@ Pass = the **Expected** column happens and nothing crashes (no `AndroidRuntime` 
 | F4 | Back button with nothing open | Stays on the launcher |
 | F5 | Long-press empty space → Wallpaper & style / Default home app settings | The system screens open |
 
-Known limits (not defects): no notification badges, themed icons or settings screen.
+Known limits (not defects): no settings screen.
 
 ## Definition of done
 

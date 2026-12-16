@@ -17,7 +17,7 @@ Long-press empty home space > **Widgets** opens the widget picker: a full-height
 - `widgets-place-a11y`: the card's accessibility action **Add to first free spot** adds it without a drag.
 - `widgets-close`: Back (keyboard first), Home, or a swipe down on the title closes the picker.
 - `widgets-resize`: long-press a placed widget > **Resize** shows a frame with handles **Resize left/top/right/bottom edge**; dragging one moves that edge in whole cells within the widget's limits and the grid; over taken cells the frame is red and springs back on release; a tap elsewhere or Back keeps the new size.
-- `widgets-move`: a long press anywhere on a placed widget, its own buttons included, lifts it (menu **Resize** / **Remove**); dragging shows an outline and dropping on free cells moves it. A plain tap still reaches the widget.
+- `widgets-move`: a long press anywhere on a placed widget, its own buttons included, lifts it (menu **Resize** / **Remove**, plus **Widget settings** when the widget can be set up again); dragging shows an outline and dropping on free cells moves it. A plain tap still reaches the widget.
 
 ## How to get to it (user POV)
 

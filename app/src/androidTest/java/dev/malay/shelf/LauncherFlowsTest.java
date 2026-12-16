@@ -5,6 +5,12 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.ShortcutInfo;
+import android.content.pm.ShortcutManager;
+import android.graphics.drawable.Icon;
+import android.net.Uri;
 import android.graphics.Point;
 import android.graphics.Rect;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -12,6 +18,7 @@ import android.view.accessibility.AccessibilityNodeInfo;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.uiautomator.By;
+import androidx.test.uiautomator.Direction;
 import androidx.test.uiautomator.BySelector;
 import androidx.test.uiautomator.UiDevice;
 import androidx.test.uiautomator.UiObject2;
@@ -44,6 +51,8 @@ public class LauncherFlowsTest {
         d.pressHome();
         assertTrue("launcher shows", d.wait(Until.hasObject(By.pkg(PKG).depth(0)), WAIT));
         dismissCrashReport();
+        if (d.hasObject(By.text("Welcome to Shelf"))) find(By.text("Skip")).click(); // first run on cleared data
+        if (d.hasObject(By.text("What\u2019s new"))) find(By.text("Done")).click(); // first launch of an updated build
     }
 
     @After
@@ -52,6 +61,58 @@ public class LauncherFlowsTest {
         d.pressBack();
         d.pressBack();
         d.pressHome();
+    }
+
+    @Test
+    public void welcomeTourWalksThroughAndStaysOut() {
+        Point p = new Point(d.getDisplayWidth() / 2, d.getDisplayHeight() / 2);
+        d.swipe(p.x, p.y, p.x, p.y, 200);
+        find(By.text("Settings")).click();
+        find(By.scrollable(true)).scrollUntil(Direction.DOWN, Until.findObject(By.text("Welcome tour"))).click();
+        assertTrue("welcome shows", d.wait(Until.hasObject(By.text("Welcome to Shelf")), WAIT));
+        find(By.text("Next")).click();
+        assertTrue("moves show", d.wait(Until.hasObject(By.text("Three moves")), WAIT));
+        find(By.text("Next")).click();
+        assertTrue("set-up shows", d.wait(Until.hasObject(By.text("Make it yours")), WAIT));
+        find(By.text("Start")).click();
+        assertTrue("home again", d.wait(Until.gone(By.text("Make it yours")), WAIT));
+        assertNotNull("Phone is in the dock", find(By.desc("Phone")));
+    }
+
+    @Test
+    public void lockedLayoutKeepsIconsInPlace() {
+        Point p = new Point(d.getDisplayWidth() / 2, d.getDisplayHeight() / 2);
+        d.swipe(p.x, p.y, p.x, p.y, 200);
+        find(By.text("Lock layout")).click();
+        find(By.desc("Phone")).click(900);
+        assertFalse("no menu while locked", d.wait(Until.hasObject(By.desc("Remove")), 1500));
+        d.swipe(p.x, p.y, p.x, p.y, 200);
+        find(By.text("Unlock layout")).click();
+        find(By.desc("Phone")).click(900);
+        assertTrue("menu again once unlocked", d.wait(Until.hasObject(By.desc("Remove")), WAIT));
+        d.pressBack();
+    }
+
+    @Test
+    public void whatsNewOpensFromSettingsAndCloses() {
+        Point p = new Point(d.getDisplayWidth() / 2, d.getDisplayHeight() / 2);
+        d.swipe(p.x, p.y, p.x, p.y, 200);
+        find(By.text("Settings")).click();
+        find(By.scrollable(true)).scrollUntil(Direction.DOWN, Until.findObject(By.text("What\u2019s new"))).click();
+        assertTrue("news shows", d.wait(Until.hasObject(By.text("Full release log")), WAIT));
+        find(By.text("Done")).click();
+        assertTrue("home again", d.wait(Until.gone(By.text("Done")), WAIT));
+    }
+
+    @Test
+    public void releaseLogListsEveryVersion() {
+        Point p = new Point(d.getDisplayWidth() / 2, d.getDisplayHeight() / 2);
+        d.swipe(p.x, p.y, p.x, p.y, 200);
+        find(By.text("Settings")).click();
+        find(By.scrollable(true)).scrollUntil(Direction.DOWN, Until.findObject(By.text("Release log"))).click();
+        assertTrue("log shows", d.wait(Until.hasObject(By.text("Release log").clazz("android.widget.TextView")), WAIT));
+        assertNotNull("0.4.0 is in it", find(By.scrollable(true)).scrollUntil(Direction.DOWN, Until.findObject(By.textContains("0.4.0"))));
+        find(By.text("Done")).click();
     }
 
     @Test
@@ -64,6 +125,15 @@ public class LauncherFlowsTest {
         openDrawer();
         d.pressBack();
         assertTrue("drawer closed", d.wait(Until.gone(By.text("Search apps")), WAIT));
+    }
+
+    @Test
+    public void swipeUpInTheDrawerGoesHome() {
+        openDrawer();
+        // the emulator's apps fit on one screen, so the list is already at its end
+        int x = d.getDisplayWidth() / 2, h = d.getDisplayHeight();
+        d.swipe(x, h * 3 / 4, x, h / 4, 20);
+        awaitHome();
     }
 
     @Test
@@ -100,8 +170,8 @@ public class LauncherFlowsTest {
         find(By.text("Create")).click();
 
         assertNotNull("new folder in the tray", find(By.desc(name)));
-        assertNotNull("undo offered", find(By.text("UNDO")));
-        find(By.text("UNDO")).click();
+        assertNotNull("undo offered", find(By.text("Undo")));
+        find(By.text("Undo")).click();
         assertTrue("undo removes it", d.wait(Until.gone(By.desc(name)), WAIT));
         find(By.text("Done")).click();
     }
@@ -133,8 +203,10 @@ public class LauncherFlowsTest {
         Point p = new Point(d.getDisplayWidth() / 2, d.getDisplayHeight() / 2);
         d.swipe(p.x, p.y, p.x, p.y, 200); // ~1 s hold on empty space
         find(By.text("Settings")).click();
-        assertNotNull("settings dialog", find(By.text("Apply")));
-        find(By.text("Cancel")).click();
+        assertNotNull("settings page", find(By.text("Home screen")));
+        assertNotNull("each setting says what it does", find(By.text("Icons across each page.")));
+        d.pressBack();
+        assertTrue("Back closes it", d.wait(Until.gone(By.text("Home screen")), WAIT));
     }
 
     @Test
@@ -212,14 +284,30 @@ public class LauncherFlowsTest {
     }
 
     @Test
+    public void notificationsButtonOpensNotificationShade() throws IOException {
+        openSearch();
+        find(By.text("Notifications")).click();
+        assertTrue("search closed", d.wait(Until.gone(By.text(SEARCH_HINT)), WAIT));
+        long end = System.currentTimeMillis() + WAIT;
+        boolean shade = false;
+        while (!shade && System.currentTimeMillis() < end) {
+            shade = d.executeShellCommand("dumpsys window").matches("(?s).*mCurrentFocus=\\S+ \\S+ NotificationShade.*");
+        }
+        d.executeShellCommand("cmd statusbar collapse");
+        assertTrue("notification shade has focus", shade);
+    }
+
+    @Test
     public void contactsPillIsAbsentWhileTheSettingIsOff() {
         Point p = new Point(d.getDisplayWidth() / 2, d.getDisplayHeight() / 2);
         d.swipe(p.x, p.y, p.x, p.y, 200); // ~1 s hold on empty space
         find(By.text("Settings")).click();
-        UiObject2 box = find(By.text("Search contacts"));
+        UiObject2 page = find(By.scrollable(true));
+        UiObject2 box = page.scrollUntil(Direction.DOWN, Until.findObject(By.text("Search contacts")));
+        assertNotNull("the contacts switch", box);
         if (box.isChecked()) box.click();
-        find(By.text("Cancel")).click();
-        assertTrue("dialog closed", d.wait(Until.gone(By.text("Search contacts")), WAIT));
+        d.pressBack();
+        assertTrue("settings closed", d.wait(Until.gone(By.text("Search contacts")), WAIT));
         d.waitForIdle();
         openSearch();
         assertNotNull(find(By.text("Apps")));
@@ -267,7 +355,8 @@ public class LauncherFlowsTest {
     public void pickedWidgetLandsWhereItIsDropped() throws IOException {
         Rect card = findChromeSearchCard().getVisibleBounds();
         Point from = new Point(card.centerX(), card.centerY());
-        Point to = new Point(d.getDisplayWidth() / 2, d.getDisplayHeight() * 2 / 3);
+        // mid-screen: the default layout fills the bottom row, where a two-row widget cannot land
+        Point to = new Point(d.getDisplayWidth() / 2, d.getDisplayHeight() / 2);
         d.swipe(new Point[]{from, from, to, to}, 60); // hold the card, drag it over the home screen, let go
         assertTrue("picker went away", d.wait(Until.gone(By.text("Widgets")), WAIT));
         awaitHome();
@@ -298,7 +387,146 @@ public class LauncherFlowsTest {
         removeWidget("Chrome search");
     }
 
+    @Test
+    public void draggedAppShortcutBecomesAnIcon() {
+        awaitHome();
+        Point chrome = find(By.desc("Chrome")).getVisibleCenter();
+        d.swipe(chrome.x, chrome.y, chrome.x, chrome.y, 200); // hold: Chrome's menu
+        Point row = find(By.text("New tab")).getVisibleCenter();
+        Point to = new Point(d.getDisplayWidth() / 2, d.getDisplayHeight() / 2);
+        d.swipe(new Point[]{row, row, to, to}, 60); // hold the row, carry it to the home screen
+        awaitHome();
+        assertNotNull("New tab is on the home screen", find(By.desc("New tab")));
+        removeIcon("New tab");
+    }
+
+    @Test
+    public void appsPinRequestAddsAnIconToHome() {
+        awaitHome();
+        Context app = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        ShortcutInfo s = new ShortcutInfo.Builder(app, "flow")
+                .setShortLabel("Pinned flow")
+                .setIcon(Icon.createWithResource(app, android.R.drawable.star_big_on))
+                .setIntent(new Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com")))
+                .build();
+        assertTrue("Android offers pinning", app.getSystemService(ShortcutManager.class).requestPinShortcut(s, null));
+        assertNotNull("Shelf asks first", find(By.text("Add to Home screen?")));
+        find(By.text("Add")).click();
+        awaitHome();
+        assertNotNull("the icon is on the home screen", find(By.desc("Pinned flow")));
+        ShortcutInfo renamed = new ShortcutInfo.Builder(app, "flow").setShortLabel("Renamed flow").build();
+        assertTrue(app.getSystemService(ShortcutManager.class).updateShortcuts(java.util.List.of(renamed)));
+        assertNotNull("the app's new label shows", find(By.desc("Renamed flow")));
+        removeIcon("Renamed flow");
+    }
+
+    @Test
+    public void removedIconComesBackWithUndo() {
+        awaitHome();
+        Context app = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        ShortcutInfo s = new ShortcutInfo.Builder(app, "undo")
+                .setShortLabel("Undo flow")
+                .setIcon(Icon.createWithResource(app, android.R.drawable.star_big_on))
+                .setIntent(new Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com")))
+                .build();
+        assertTrue(app.getSystemService(ShortcutManager.class).requestPinShortcut(s, null));
+        find(By.text("Add")).click();
+        awaitHome();
+        removeIcon("Undo flow");
+        find(By.text("Undo")).click();
+        assertNotNull("Undo puts the icon back", find(By.desc("Undo flow")));
+        removeIcon("Undo flow");
+        assertTrue("the bar goes away by itself", d.wait(Until.gone(By.text("Undo")), 12000));
+    }
+
+    @Test
+    public void searchDoesPercentagesAndForgivesATypo() {
+        openSearch();
+        find(By.text(SEARCH_HINT)).setText("80+20%");
+        assertNotNull("percentage of the first number", find(By.text("= 96")));
+        UiObject2 field = find(By.clazz("android.widget.EditText"));
+        field.setText("chorme");
+        assertNotNull("one swapped pair still finds Chrome", find(By.text("Chrome")));
+    }
+
+    @Test
+    public void hiddenAppLeavesTheDrawerButNotSearch() {
+        openDrawer();
+        Point p = find(By.desc("Clock")).getVisibleCenter();
+        d.swipe(p.x, p.y, p.x, p.y, 200);
+        find(By.desc("Hide")).click();
+        assertTrue("gone from the drawer", d.wait(Until.gone(By.desc("Clock")), WAIT));
+        find(By.text("Undo")).click();
+        assertNotNull("undo puts it back", find(By.desc("Clock")));
+        p = find(By.desc("Clock")).getVisibleCenter();
+        d.swipe(p.x, p.y, p.x, p.y, 200);
+        find(By.desc("Hide")).click();
+        assertTrue(d.wait(Until.gone(By.text("Undo")), 12000));
+        d.pressBack();
+        awaitHome();
+        openSearch();
+        find(By.clazz("android.widget.EditText")).setText("clock");
+        assertNotNull("search still finds it", find(By.text("App")));
+        d.pressBack(); // keyboard
+        d.pressBack();
+        awaitHome();
+        // put it back for the other tests: Settings > Hidden apps
+        Point q = new Point(d.getDisplayWidth() / 2, d.getDisplayHeight() / 2);
+        d.swipe(q.x, q.y, q.x, q.y, 200);
+        find(By.text("Settings")).click();
+        UiObject2 row = find(By.scrollable(true)).scrollUntil(Direction.DOWN, Until.findObject(By.text("Hidden apps")));
+        assertNotNull("the Hidden apps row", row);
+        row.click();
+        find(By.desc("Show Clock")).click();
+        assertTrue("the row goes when nothing is hidden", d.wait(Until.gone(By.text("Hidden apps")), WAIT));
+        d.pressBack();
+    }
+
+    @Test
+    public void holdingASearchResultAddsItToHome() {
+        openSearch();
+        find(By.clazz("android.widget.EditText")).setText("calendar");
+        UiObject2 row = find(By.text("Calendar"));
+        Point p = row.getVisibleCenter();
+        d.swipe(p.x, p.y, p.x, p.y, 200);
+        find(By.text("Add to Home")).click();
+        awaitHome();
+        assertNotNull("the icon is on the home screen", find(By.desc("Calendar")));
+        removeIcon("Calendar");
+    }
+
+    @Test
+    public void renamedShortcutKeepsItsOwnName() {
+        Context app = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        ShortcutInfo s = new ShortcutInfo.Builder(app, "rename")
+                .setShortLabel("Rename flow")
+                .setIcon(Icon.createWithResource(app, android.R.drawable.star_big_on))
+                .setIntent(new Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com")))
+                .build();
+        assertTrue(app.getSystemService(ShortcutManager.class).requestPinShortcut(s, null));
+        find(By.text("Add")).click();
+        awaitHome();
+        Point p = find(By.desc("Rename flow")).getVisibleCenter();
+        d.swipe(p.x, p.y, p.x, p.y, 200);
+        find(By.desc("Rename")).click();
+        find(By.clazz("android.widget.EditText")).setText("My own name");
+        find(By.clazz("android.widget.Button").text("Rename")).click(); // the dialog's title says Rename too
+        assertNotNull("the new name shows", find(By.desc("My own name")));
+        ShortcutInfo again = new ShortcutInfo.Builder(app, "rename").setShortLabel("App changed it").build();
+        assertTrue(app.getSystemService(ShortcutManager.class).updateShortcuts(java.util.List.of(again)));
+        d.waitForIdle();
+        assertNotNull("the app cannot take it back", find(By.desc("My own name")));
+        removeIcon("My own name");
+    }
+
     // ---- helpers ----
+
+    private void removeIcon(String desc) {
+        Point p = find(By.desc(desc)).getVisibleCenter();
+        d.swipe(p.x, p.y, p.x, p.y, 200);
+        find(By.desc("Remove")).click();
+        assertTrue("icon removed", d.wait(Until.gone(By.desc(desc)), WAIT));
+    }
 
     private void openWidgetPicker() {
         awaitHome();
