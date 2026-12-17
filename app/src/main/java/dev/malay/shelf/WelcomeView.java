@@ -37,11 +37,7 @@ final class WelcomeView extends FrameLayout {
      * shown once to people updating, so it should list only what changed for them.
      */
     private static final String[][] NEWS = {
-        {"A new Settings", "Full screen, with a line under each choice and a picture of your home grid."},
-        {"Private and work apps", "Private space has its own drawer tab; work apps can be paused."},
-        {"Backup and Undo", "Save your layout to a file, and undo a removal."},
-        {"Hide and Lock", "Hide apps from the drawer. Lock the layout so icons stay put."},
-        {"Smarter search", "It forgives typos, learns what you open and works out percentages."},
+        {"Dots that clear", "A notification dot and its count now go away when you dismiss the notification, including empty placeholder ones."},
     };
     private static final int STEPS = 3;
 

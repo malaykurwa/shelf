@@ -4,6 +4,11 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-17
+
+### Fixed
+- A notification dot or count could stay after the notification was dismissed. Notifications with no title and no text no longer count.
+
 ## [0.5.0] - 2026-12-16
 
 ### Added
