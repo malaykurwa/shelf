@@ -10,7 +10,7 @@ Shelf follows the system light or dark mode with no setting of its own. Settings
 
 - `welcome-tour`: a fresh install shows **Welcome to Shelf** > **Next** > **Three moves** > **Next** > **Make it yours** > **Start**, once; **Skip** and Back also leave it. Settings > **Welcome tour** shows it again.
 
-- `lock-layout`: Settings > **Lock layout** (or hold empty home space > **Lock layout**) stops a held home icon or widget from lifting, with a toast; **Unlock layout** brings the menu back.
+- `lock-layout`: Settings > **Lock layout** (or hold empty home space > **Lock layout**) stops a held home icon or widget from lifting. The hold menu still opens, with **App info**, **Uninstall** and the app's shortcuts but no **Remove**, **Add to dock** or **Resize**; a widget with nothing left to show gets a toast. **Unlock layout** brings the full menu back.
 
 - `whats-new`: after an update the first launch shows **What’s new** once (**Done** closes it); Settings > **What’s new** shows it again. To see it: `adb shell run-as dev.malay.shelf` is unavailable on release builds, so install a build with a different version name over an old one.
 

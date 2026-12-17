@@ -85,7 +85,9 @@ public class LauncherFlowsTest {
         d.swipe(p.x, p.y, p.x, p.y, 200);
         find(By.text("Lock layout")).click();
         find(By.desc("Phone")).click(900);
-        assertFalse("no menu while locked", d.wait(Until.hasObject(By.desc("Remove")), 1500));
+        assertTrue("App info stays reachable while locked", d.wait(Until.hasObject(By.desc("App info")), WAIT));
+        assertFalse("nothing that moves or removes it", d.hasObject(By.desc("Remove")) || d.hasObject(By.desc("Add to dock")));
+        d.pressBack();
         d.swipe(p.x, p.y, p.x, p.y, 200);
         find(By.text("Unlock layout")).click();
         find(By.desc("Phone")).click(900);

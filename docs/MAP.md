@@ -22,10 +22,9 @@ python3 .claude/skills/verify-shelf/scripts/test_map.py impact Store
 
 Preferences: `prefs` holds the settings (names are the `*_PREF` constants, plus homeCols, homeRows, drawerCols, iconPct, searchBottom, orgSort); Store holds `layout`; `pins` is PinInbox's queue.
 
-## Known gaps (checked 2026-12-16)
+## Known gaps (checked 2026-12-17)
 
-- Lock layout also blocks the hold menu on home icons, so shortcuts, App info and Uninstall are unreachable there while locked.
-- Lock layout does not stop a drag from the drawer onto a home icon, which makes a folder (read from the code, not driven).
+- Lock layout: dropping a drawer app on a home icon no longer makes a folder (read from the code and unit-tested by nothing; not driven on a device).
 
 ## Model and rules
 

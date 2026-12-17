@@ -366,12 +366,16 @@ public class LauncherActivity extends Activity {
         getSharedPreferences("prefs", MODE_PRIVATE).edit().putBoolean(LOCK_PREF, on).apply();
     }
 
-    /** A held icon on a locked home screen does not lift; say why instead of doing nothing. */
-    private boolean lockedNotice() {
-        if (!layoutLocked) return false;
-        root.performHapticFeedback(android.view.HapticFeedbackConstants.REJECT);
-        Toast.makeText(this, "Layout is locked. Unlock it in Settings.", Toast.LENGTH_SHORT).show();
-        return true;
+    /**
+     * A held icon or widget on a locked home screen does not lift. It still shows its menu, minus
+     * what would change the layout, so shortcuts, App info and Uninstall stay reachable.
+     */
+    private void holdLocked(Item it, int from, View v) {
+        cancelTouch(); // or letting go would also tap it
+        if (!showItemMenu(it, from, screenRect(v))) {
+            root.performHapticFeedback(android.view.HapticFeedbackConstants.REJECT);
+            Toast.makeText(this, "Layout is locked. Unlock it in Settings.", Toast.LENGTH_SHORT).show();
+        }
     }
 
     /** Takes effect at once, like "Search contacts". */
@@ -1145,13 +1149,19 @@ public class LauncherActivity extends Activity {
         int from = it.container == Item.DOCK ? FROM_DOCK
                 : parent != null && parent.container == Item.DRAWER ? FROM_DFOLDER
                 : it.container == Item.IN_FOLDER ? FROM_FOLDER : FROM_HOME;
-        if (from != FROM_DFOLDER && lockedNotice()) return; // the drawer's own folders stay editable
+        if (from != FROM_DFOLDER && layoutLocked) { // the drawer's own folders stay editable
+            holdLocked(it, from, v);
+            return;
+        }
         beginDrag(it, from, v.snapshot(), v, screenRect(v));
     }
 
     /** Long-press on a widget: it lifts so it can be dragged to another spot (menu shows Resize / Remove). */
     void beginDragFromWidget(Item w, View v) {
-        if (lockedNotice()) return;
+        if (layoutLocked) {
+            holdLocked(w, FROM_WIDGET, v);
+            return;
+        }
         beginDrag(w, FROM_WIDGET, widgetArt(v), v, screenRect(v));
     }
 
@@ -1371,7 +1381,10 @@ public class LauncherActivity extends Activity {
      * Long-press menu: the name with round icon buttons, then the app's own shortcuts. Same words
      * everywhere: Add, Remove, Rename, Resize.
      */
-    private void showItemMenu(final Item it, int from, Rect anchor) {
+    /** Shows the hold menu; false when a locked layout left nothing to show. */
+    private boolean showItemMenu(final Item it, int from, Rect anchor) {
+        // locked: no Resize, Remove or Add to dock, which change where things are
+        final boolean edit = !layoutLocked || from == FROM_DRAWER || from == FROM_DFOLDER || from == FROM_PRIVATE;
         final Rect a = new Rect(anchor);
         ArrayList<GlassMenu.Action> acts = new ArrayList<>();
         ArrayList<String> labels = new ArrayList<>();
@@ -1382,14 +1395,14 @@ public class LauncherActivity extends Activity {
         if (it.type == Item.WIDGET) {
             AppWidgetProviderInfo info = widgets.info(it.widgetId);
             title = info != null ? String.valueOf(info.loadLabel(getPackageManager())) : "Widget";
-            acts.add(act(R.drawable.ic_resize, "Resize", false, new Runnable() {
+            if (edit) acts.add(act(R.drawable.ic_resize, "Resize", false, new Runnable() {
                 @Override public void run() { widgets.startResize(it); }
             }));
             if (info != null && info.configure != null
                     && (info.widgetFeatures & AppWidgetProviderInfo.WIDGET_FEATURE_RECONFIGURABLE) != 0) {
                 acts.add(act(R.drawable.ic_settings, "Widget settings", false, () -> widgets.reconfigure(it)));
             }
-            acts.add(act(R.drawable.ic_remove, "Remove", false, new Runnable() {
+            if (edit) acts.add(act(R.drawable.ic_remove, "Remove", false, new Runnable() {
                 @Override public void run() { removeItem(it); }
             }));
         } else if (it.type == Item.FOLDER) {
@@ -1397,20 +1410,20 @@ public class LauncherActivity extends Activity {
             acts.add(act(R.drawable.ic_edit, "Rename", false, new Runnable() {
                 @Override public void run() { folderPopup.open(it, a); }
             }));
-            if (from == FROM_HOME) {
+            if (from == FROM_HOME && edit) {
                 acts.add(act(R.drawable.ic_dock, "Add to dock", false, new Runnable() {
                     @Override public void run() { addToDock(it); }
                 }));
             }
-            acts.add(act(R.drawable.ic_remove, "Remove", false, new Runnable() {
+            if (edit) acts.add(act(R.drawable.ic_remove, "Remove", false, new Runnable() {
                 @Override public void run() { removeItem(it); }
             }));
         } else if (it.type == Item.SHORTCUT) {
             title = labelFor(it);
             acts.add(act(R.drawable.ic_edit, "Rename", false, () -> promptRenameShortcut(it)));
-            if (from == FROM_HOME) acts.add(act(R.drawable.ic_dock, "Add to dock", false, () -> addToDock(it)));
+            if (from == FROM_HOME && edit) acts.add(act(R.drawable.ic_dock, "Add to dock", false, () -> addToDock(it)));
             acts.add(act(R.drawable.ic_info, "App info", false, () -> openAppInfo(it)));
-            acts.add(act(R.drawable.ic_remove, "Remove", false, () -> removeItem(it)));
+            if (edit) acts.add(act(R.drawable.ic_remove, "Remove", false, () -> removeItem(it)));
         } else {
             title = labelFor(it);
             if (from == FROM_DRAWER) {
@@ -1425,7 +1438,7 @@ public class LauncherActivity extends Activity {
                 acts.add(act(R.drawable.ic_folder_out, "Remove from folder", false, new Runnable() {
                     @Override public void run() { removeItem(it); }
                 }));
-            } else if (from == FROM_HOME) {
+            } else if (from == FROM_HOME && edit) {
                 acts.add(act(R.drawable.ic_dock, "Add to dock", false, new Runnable() {
                     @Override public void run() { addToDock(it); }
                 }));
@@ -1433,7 +1446,7 @@ public class LauncherActivity extends Activity {
             acts.add(act(R.drawable.ic_info, "App info", false, new Runnable() {
                 @Override public void run() { openAppInfo(it); }
             }));
-            if (from == FROM_HOME || from == FROM_DOCK || from == FROM_FOLDER) {
+            if (edit && (from == FROM_HOME || from == FROM_DOCK || from == FROM_FOLDER)) {
                 acts.add(act(R.drawable.ic_remove, "Remove", false, new Runnable() {
                     @Override public void run() { removeItem(it); }
                 }));
@@ -1456,7 +1469,7 @@ public class LauncherActivity extends Activity {
                     rowActs.add(new Runnable() { @Override public void run() { launchShortcut(sc); } });
                     icons.add(apps.shortcutIcon(sc));
                     // private space never reaches the home screen
-                    drags.add(from == FROM_PRIVATE ? null : row -> dragShortcut(sc, row));
+                    drags.add(from == FROM_PRIVATE || !edit ? null : row -> dragShortcut(sc, row));
                     n++;
                 }
                 if (n == 0 && apps.lastShortcutError != null) {
@@ -1469,11 +1482,13 @@ public class LauncherActivity extends Activity {
                 }
             }
         }
+        if (acts.isEmpty() && labels.isEmpty()) return false;
         if (it.type == Item.FOLDER) presentActionList(a, acts); // its name is right there under it
         else presentMenu(a, title, acts, labels.toArray(new String[0]), rowActs.toArray(new Runnable[0]),
                 icons.isEmpty() ? null : icons.toArray(new android.graphics.drawable.Drawable[0]));
         // shortcut rows come first, so their drags line up with the rows
         for (int i = 0; i < drags.size(); i++) menu.setRowDrag(i, drags.get(i));
+        return true;
     }
 
     /** Free drawer order: put the dragged app or folder before/after the entry it was dropped on. */
@@ -1844,7 +1859,7 @@ public class LauncherActivity extends Activity {
         clearHover();
         hoverKey = key;
         Item occ = store.at(container, page, cx, cy, dragItem);
-        if (center && occ != null && occ.type != Item.WIDGET && dragItem.isIcon()) {
+        if (center && !layoutLocked && occ != null && occ.type != Item.WIDGET && dragItem.isIcon()) {
             // aimed at the middle of another icon: it grows to show a folder will be made
             hoverOcc = occ;
             ui.postDelayed(hoverRun, 150);
@@ -2052,8 +2067,9 @@ public class LauncherActivity extends Activity {
             case T_DOCK:
             case T_CELL: {
                 int container = kind == T_DOCK ? Item.DOCK : Item.DESKTOP;
+                // locked: an icon dropped on another lands in the nearest free cell, it never makes a folder
                 int res = store.place(it, container, kind == T_DOCK ? 0 : page, x,
-                        kind == T_DOCK ? 0 : y, merge, cols, rows, dockCols);
+                        kind == T_DOCK ? 0 : y, merge && !layoutLocked, cols, rows, dockCols);
                 if (res == Store.FAILED) {
                     Toast.makeText(this, "No room on the home screen", Toast.LENGTH_SHORT).show();
                 } else if (res == Store.NEW_FOLDER) {
