@@ -5,9 +5,11 @@ import android.app.NotificationManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.os.Bundle;
 import android.provider.Settings;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
+import android.text.TextUtils;
 
 import java.util.Arrays;
 import java.util.HashMap;
@@ -46,28 +48,34 @@ public class DotService extends NotificationListenerService {
                 Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, new ComponentName(c, DotService.class).flattenToString());
     }
 
-    @Override public void onListenerConnected() { refresh(); }
+    @Override public void onListenerConnected() { refresh(null); }
 
     @Override public void onListenerDisconnected() { publish(new HashMap<>()); }
 
-    @Override public void onNotificationPosted(StatusBarNotification n) { refresh(); }
+    @Override public void onNotificationPosted(StatusBarNotification n) { refresh(null); }
 
-    @Override public void onNotificationRemoved(StatusBarNotification n) { refresh(); }
+    @Override public void onNotificationRemoved(StatusBarNotification n) { refresh(n.getKey()); }
 
-    @Override public void onNotificationRankingUpdate(RankingMap map) { refresh(); }
+    @Override public void onNotificationRankingUpdate(RankingMap map) { refresh(null); }
 
-    private void refresh() {
+    /** {@code gone} is a key that was just removed: the active list can still hold it when this runs. */
+    private void refresh(String gone) {
         Map<String, Integer> next = new HashMap<>();
         try {
             RankingMap map = getCurrentRanking();
             Ranking r = new Ranking();
             for (StatusBarNotification n : getActiveNotifications()) {
+                if (n.getKey().equals(gone)) continue;
                 // the app, its channel or Android's "dot on app icon" setting said no
                 if (map.getRanking(n.getKey(), r) && !r.canShowBadge()) continue;
                 // music players and the like are not news; a group's summary repeats its children
                 int skip = Notification.FLAG_ONGOING_EVENT | Notification.FLAG_FOREGROUND_SERVICE
                         | Notification.FLAG_GROUP_SUMMARY;
                 if ((n.getNotification().flags & skip) != 0) continue;
+                // a placeholder with no words is not news either (Launcher3 skips these too)
+                Bundle x = n.getNotification().extras;
+                if (TextUtils.isEmpty(x.getCharSequence(Notification.EXTRA_TITLE))
+                        && TextUtils.isEmpty(x.getCharSequence(Notification.EXTRA_TEXT))) continue;
                 long user = AppKey.serial(this, n.getUser());
                 // an app may say one notification stands for several (unread messages)
                 next.merge(AppKey.pkg(n.getPackageName(), user), Math.max(1, n.getNotification().number), Integer::sum);

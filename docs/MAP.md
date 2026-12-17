@@ -349,7 +349,7 @@ Used by: Backup, IconView, LauncherActivity, SettingsView, WelcomeView
 
 Notification counts per package.
 
-- **Keep:** Keeps counts only, never content.
+- **Keep:** Keeps counts only, never content. Recounts from the active list, leaving out the key just removed (the list can still hold it) and notifications with no title and text.
 - **Also check:** Privacy promise in README.
 
 ### Th
