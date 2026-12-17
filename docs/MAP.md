@@ -24,7 +24,7 @@ Preferences: `prefs` holds the settings (names are the `*_PREF` constants, plus 
 
 ## Known gaps (checked 2026-12-17)
 
-- Lock layout: dropping a drawer app on a home icon no longer makes a folder (read from the code and unit-tested by nothing; not driven on a device).
+- Lock layout: dropping a drawer app on a home icon no longer makes a folder (read from the code, not driven on a device).
 
 ## Model and rules
 
