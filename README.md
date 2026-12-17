@@ -13,7 +13,7 @@ No network access, no analytics, no ads. Free software under the GPL v3.
 
 ## Install
 
-Download the APK from the [latest release](https://github.com/malaykurwa/shelf/releases/latest) and open it. `SHA256SUMS` is on the same page. Then set Shelf as your home app: Settings > Apps > Default apps > Home app. Shelf needs Android 13 or newer and has only been tried on Pixel phones.
+Download the APK from the [latest release](https://github.com/malaykurwa/shelf/releases/latest) and open it. `SHA256SUMS` is on the same page. Then set Shelf as your home app: Settings > Apps > Default apps > Home app. Shelf needs Android 13 or newer and has only been tried on Pixel phones. Android blocks a few steps for apps installed from a file (unknown sources, notification access); [docs/INSTALL.md](docs/INSTALL.md) walks through each.
 
 ## What it does
 
@@ -72,6 +72,7 @@ To try it on an emulator, run `.claude/skills/verify-shelf/scripts/control-shelf
 ## Docs
 
 - [CHANGELOG.md](CHANGELOG.md): what changed in each release
+- [docs/INSTALL.md](docs/INSTALL.md): installing, permissions to grant by hand and what blocks sideloading
 - [docs/WORKLOG.md](docs/WORKLOG.md): product principles and past decisions
 - [docs/MAP.md](docs/MAP.md): what each class does and what depends on it
 - [docs/TESTING.md](docs/TESTING.md): the manual test checklist
