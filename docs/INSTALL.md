@@ -17,9 +17,15 @@ Android lets an app install other apps only if you allow it, one app at a time.
 
 You can turn the switch off again afterwards.
 
-## 3. Play Protect
+## 3. Play Protect scans during installation
 
-Play Protect may say the app is unrecognised or ask to scan it. Choose **More details** > **Install anyway**, or **Don't send** if it asks to upload the file. Shelf does no network work, so there is nothing to scan for.
+Google Play Protect checks apps that did not come from Play while they install. What you see depends on your Android and Play services versions:
+
+- **"Scan app?" or "Send app for scanning?"**: Play Protect offers to upload the APK to Google to check it. Choose **Scan app** to let it, or **Install without scanning** to skip. The upload leaves your phone, so skip it if you would rather not send the file. Shelf is the same open source build you can compare against the checksum in step 1.
+- **A wait on "Scanning app"**: the install pauses until the scan finishes, often several seconds, and can look stuck. Let it finish, or cancel and choose **Install without scanning**.
+- **"App blocked to protect your device" or "Unknown developer"**: Play Protect does not recognise the signing key. Tap **More details** > **Install anyway**. A later scan can still show a warning on the installed app. Tap **Keep app**, not **Uninstall**.
+
+To stop the scans for good, turn off Settings > Security & privacy > Google Play Protect > **Scan apps with Play Protect**. That weakens protection for every app, so turn it back on after installing.
 
 ## 4. Make Shelf your home app
 
