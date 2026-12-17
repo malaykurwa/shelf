@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__claude_ai_Google_Drive__search_files",
+      "mcp__claude_ai_Google_Drive__get_file_metadata",
+      "mcp__claude-in-chrome__tabs_context_mcp",
+      "Bash(dig *)",
+      "Bash(ipconfig getoption *)",
+      "Bash(dscacheutil -q host *)"
+    ]
+  }
+}
