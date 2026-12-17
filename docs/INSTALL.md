@@ -21,7 +21,7 @@ You can turn the switch off again afterwards.
 
 Google Play Protect checks apps that did not come from Play while they install. What you see depends on your Android and Play services versions:
 
-- **"Scan app?" or "Send app for scanning?"**: Play Protect offers to upload the APK to Google to check it. Choose **Scan app** to let it, or **Install without scanning** to skip. The upload leaves your phone, so skip it if you would rather not send the file. Shelf is the same open source build you can compare against the checksum in step 1.
+- **"Scan app?" or "Send app for scanning?"**: Play Protect offers to upload the APK to Google to check it. Choose **Scan app** to let it, or **Install without scanning** to skip. The upload leaves your phone, so skip it if you would rather not send the file.
 - **A wait on "Scanning app"**: the install pauses until the scan finishes, often several seconds, and can look stuck. Let it finish, or cancel and choose **Install without scanning**.
 - **"App blocked to protect your device" or "Unknown developer"**: Play Protect does not recognise the signing key. Tap **More details** > **Install anyway**. A later scan can still show a warning on the installed app. Tap **Keep app**, not **Uninstall**.
 
