@@ -81,6 +81,8 @@ Gradle runs on JDK 21. `control-shelf` sets `JAVA_HOME` to it when Homebrew's `o
 3. Run `DRY_RUN=1 tools/release.sh` to build and verify without publishing.
 4. Run `tools/release.sh` to tag and publish the GitHub release.
 
+Versioning: the patch number (0.5.1, 0.5.2) tracks small changes and fixes; raise the minor number (0.6.0) only for the next minor change, when Malay says so.
+
 The release key and its passwords live in `~/.config/shelf/`. Every update must be signed with that key, and Google Play uses it as the upload key.
 
 ## Do not
