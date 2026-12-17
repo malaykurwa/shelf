@@ -4,7 +4,7 @@ Shelf is a minimal Android home-screen app built around folders. It is written i
 
 Read these before you change behavior:
 
-- `README.md` lists the features and the project layout.
+- `README.md` is the short public page: screenshots, install, features, build. The class list is in `docs/MAP.md`.
 - `docs/WORKLOG.md` holds the product principles, past decisions and open items.
 - `docs/MAP.md` maps every class: what it uses, what uses it, its rules and what else to check. Read its entries for the classes you touch before editing, and update them in the same commit.
 - `docs/TESTING.md` is the manual checklist for what the automated tests do not cover.
