@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-17
+
 ### Fixed
 - With the layout locked, holding an icon shows its menu again (App info, Uninstall, shortcuts) without lifting it or offering Remove. Dropping an app from the drawer onto a home icon no longer makes a folder while locked.
 

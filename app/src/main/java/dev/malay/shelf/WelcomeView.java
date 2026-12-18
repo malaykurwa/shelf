@@ -37,7 +37,7 @@ final class WelcomeView extends FrameLayout {
      * shown once to people updating, so it should list only what changed for them.
      */
     private static final String[][] NEWS = {
-        {"Dots that clear", "A notification dot and its count now go away when you dismiss the notification, including empty placeholder ones."},
+        {"Locked, still useful", "With the layout locked, hold an icon for App info, Uninstall and shortcuts. Nothing moves, and drops no longer make folders."},
     };
     private static final int STEPS = 3;
 
