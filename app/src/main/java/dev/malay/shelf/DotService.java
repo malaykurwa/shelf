@@ -26,6 +26,8 @@ public class DotService extends NotificationListenerService {
     /** Waiting notifications by {@link AppKey#pkg}. Touched on the main thread only. */
     private static Map<String, Integer> waiting = new HashMap<>();
     static Runnable onChange;
+    /** The bound listener, or null while Android has not (or no longer) bound it. */
+    private static DotService live;
     /** Write the number on the icon instead of a plain dot. */
     static boolean showCount;
 
@@ -35,6 +37,16 @@ public class DotService extends NotificationListenerService {
         // two shortcuts of one app in a folder name it twice
         for (String k : new HashSet<>(Arrays.asList(keys))) n += waiting.getOrDefault(k, 0);
         return n;
+    }
+
+    /**
+     * Counts only change when Android calls this service, and it can miss a call (the process was
+     * frozen, the binding dropped). Recount when the home screen shows, and ask for a rebind if the
+     * listener is gone while access is still granted.
+     */
+    static void resync(Context c) {
+        if (live != null) live.refresh(null);
+        else if (granted(c)) requestRebind(new ComponentName(c, DotService.class));
     }
 
     static boolean granted(Context c) {
@@ -48,9 +60,15 @@ public class DotService extends NotificationListenerService {
                 Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, new ComponentName(c, DotService.class).flattenToString());
     }
 
-    @Override public void onListenerConnected() { refresh(null); }
+    @Override public void onListenerConnected() {
+        live = this;
+        refresh(null);
+    }
 
-    @Override public void onListenerDisconnected() { publish(new HashMap<>()); }
+    @Override public void onListenerDisconnected() {
+        if (live == this) live = null;
+        publish(new HashMap<>());
+    }
 
     @Override public void onNotificationPosted(StatusBarNotification n) { refresh(null); }
 

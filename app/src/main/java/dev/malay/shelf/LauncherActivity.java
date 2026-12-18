@@ -216,6 +216,7 @@ public class LauncherActivity extends Activity {
         super.onResume();
         if (settings != null) settings.refresh(); // back from a screen that changed something
         if (welcome != null) welcome.refresh();
+        DotService.resync(this); // a missed notification event must not leave a stale count
         if (pager != null && !PinInbox.isEmpty(this)) rebind();
     }
 
