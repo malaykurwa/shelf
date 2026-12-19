@@ -198,7 +198,7 @@ public class LauncherActivity extends Activity {
                 folderPopup.refresh();
             }
         }, ui);
-        DotService.onChange = this::redrawDots;
+        DotService.onChange = dotsChanged;
     }
 
     /** A work profile or private space was deleted: its icons and widgets go with it. */
@@ -248,6 +248,8 @@ public class LauncherActivity extends Activity {
     }
 
     /** Notification dots changed: redraw the icons that are showing, without rebuilding them. */
+    private final Runnable dotsChanged = this::redrawDots;
+
     private void redrawDots() {
         if (root != null) redrawIcons(root);
     }
@@ -298,7 +300,8 @@ public class LauncherActivity extends Activity {
     @Override
     protected void onDestroy() {
         if (apps != null) apps.stopListening();
-        DotService.onChange = null;
+        // a newer screen may already own the callback (recreate): leave it alone
+        if (DotService.onChange == dotsChanged) DotService.onChange = null;
         super.onDestroy();
     }
 

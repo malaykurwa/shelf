@@ -4,6 +4,14 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [0.5.3] - 2026-12-18
+
+### Fixed
+- Notification counts could stay frozen. Shelf now recounts whenever the home screen shows, and asks Android to reconnect its notification listener if it drops.
+
+### Added
+- Hold Notification dots in Settings to see what Shelf is counting: listener state, events received, and what each app counts or skips. It shows package names and numbers only, never message text.
+
 ## [0.5.2] - 2026-12-17
 
 ### Fixed

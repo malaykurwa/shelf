@@ -28,6 +28,12 @@ public class DotService extends NotificationListenerService {
     static Runnable onChange;
     /** The bound listener, or null while Android has not (or no longer) bound it. */
     private static DotService live;
+
+    // What Settings > hold Notification dots shows, to see why a count looks wrong. Numbers and
+    // package names only, never a title or text, and nothing is saved.
+    private static int posted, removed, rebinds;
+    private static long lastEventAt, connectedAt;
+    private static String lastEvent = "none yet", lastTally = "";
     /** Write the number on the icon instead of a plain dot. */
     static boolean showCount;
 
@@ -62,47 +68,98 @@ public class DotService extends NotificationListenerService {
 
     @Override public void onListenerConnected() {
         live = this;
+        connectedAt = System.currentTimeMillis();
         refresh(null);
     }
 
     @Override public void onListenerDisconnected() {
         if (live == this) live = null;
         publish(new HashMap<>());
+        // Android sends nothing more until asked; only requestRebind is allowed here. Not when the
+        // user turned access off, or it would ask forever.
+        if (granted(this)) {
+            rebinds++;
+            requestRebind(new ComponentName(this, DotService.class));
+        }
     }
 
-    @Override public void onNotificationPosted(StatusBarNotification n) { refresh(null); }
+    @Override public void onNotificationPosted(StatusBarNotification n) {
+        posted++;
+        noteEvent("posted");
+        refresh(null);
+    }
 
-    @Override public void onNotificationRemoved(StatusBarNotification n) { refresh(n.getKey()); }
+    @Override public void onNotificationRemoved(StatusBarNotification n) {
+        removed++;
+        noteEvent("removed");
+        refresh(n.getKey());
+    }
+
+    private static void noteEvent(String what) {
+        lastEvent = what;
+        lastEventAt = System.currentTimeMillis();
+    }
 
     @Override public void onNotificationRankingUpdate(RankingMap map) { refresh(null); }
 
     /** {@code gone} is a key that was just removed: the active list can still hold it when this runs. */
     private void refresh(String gone) {
         Map<String, Integer> next = new HashMap<>();
+        StringBuilder tally = new StringBuilder();
         try {
             RankingMap map = getCurrentRanking();
             Ranking r = new Ranking();
             for (StatusBarNotification n : getActiveNotifications()) {
-                if (n.getKey().equals(gone)) continue;
-                // the app, its channel or Android's "dot on app icon" setting said no
-                if (map.getRanking(n.getKey(), r) && !r.canShowBadge()) continue;
-                // music players and the like are not news; a group's summary repeats its children
-                int skip = Notification.FLAG_ONGOING_EVENT | Notification.FLAG_FOREGROUND_SERVICE
-                        | Notification.FLAG_GROUP_SUMMARY;
-                if ((n.getNotification().flags & skip) != 0) continue;
-                // a placeholder with no words is not news either (Launcher3 skips these too)
-                Bundle x = n.getNotification().extras;
-                if (TextUtils.isEmpty(x.getCharSequence(Notification.EXTRA_TITLE))
-                        && TextUtils.isEmpty(x.getCharSequence(Notification.EXTRA_TEXT))) continue;
+                String why = skipReason(n, map, r, gone);
+                String pkg = n.getPackageName();
+                if (why != null) {
+                    tally.append("  ").append(pkg).append(": skipped, ").append(why).append('\n');
+                    continue;
+                }
                 long user = AppKey.serial(this, n.getUser());
                 // an app may say one notification stands for several (unread messages)
-                next.merge(AppKey.pkg(n.getPackageName(), user), Math.max(1, n.getNotification().number), Integer::sum);
+                int number = Math.max(1, n.getNotification().number);
+                tally.append("  ").append(pkg).append(": counted ").append(number).append('\n');
+                next.merge(AppKey.pkg(pkg, user), number, Integer::sum);
             }
         } catch (SecurityException e) {
             U.warn(e);
             return; // disconnecting: onListenerDisconnected clears
         }
+        lastTally = tally.toString();
         publish(next);
+    }
+
+    /** Why this notification adds nothing to a count, or null when it counts. */
+    private static String skipReason(StatusBarNotification n, RankingMap map, Ranking r, String gone) {
+        if (n.getKey().equals(gone)) return "just removed";
+        // the app, its channel or Android's "dot on app icon" setting said no
+        if (map.getRanking(n.getKey(), r) && !r.canShowBadge()) return "badge off";
+        // music players and the like are not news; a group's summary repeats its children
+        int flags = n.getNotification().flags;
+        if ((flags & Notification.FLAG_ONGOING_EVENT) != 0) return "ongoing";
+        if ((flags & Notification.FLAG_FOREGROUND_SERVICE) != 0) return "foreground service";
+        if ((flags & Notification.FLAG_GROUP_SUMMARY) != 0) return "group summary";
+        // a placeholder with no words is not news either (Launcher3 skips these too)
+        Bundle x = n.getNotification().extras;
+        if (TextUtils.isEmpty(x.getCharSequence(Notification.EXTRA_TITLE))
+                && TextUtils.isEmpty(x.getCharSequence(Notification.EXTRA_TEXT))) return "no title or text";
+        return null;
+    }
+
+    /** A plain-text account of what the listener has seen, for Settings. */
+    static String report(Context c) {
+        java.text.DateFormat t = java.text.DateFormat.getTimeInstance();
+        StringBuilder b = new StringBuilder();
+        b.append("Access: ").append(granted(c) ? "allowed" : "off").append('\n');
+        b.append("Listener: ").append(live != null ? "connected" : "not connected").append('\n');
+        if (connectedAt > 0) b.append("Connected at ").append(t.format(connectedAt)).append('\n');
+        b.append("Posted ").append(posted).append(", removed ").append(removed)
+                .append(", rebinds asked ").append(rebinds).append('\n');
+        b.append("Last event: ").append(lastEvent);
+        if (lastEventAt > 0) b.append(" at ").append(t.format(lastEventAt));
+        b.append("\n\nCounted now:\n").append(lastTally.isEmpty() ? "  nothing\n" : lastTally);
+        return b.toString();
     }
 
     private static void publish(Map<String, Integer> next) {

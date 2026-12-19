@@ -170,6 +170,12 @@ final class SettingsView extends FrameLayout {
         link(look, "Notification dots", dots ? "On. A dot shows which apps have something waiting. Tap to change."
                         : "Off. Show a dot on apps that have something waiting. Android asks you to allow it.",
                 () -> h.startSafely(DotService.accessSettings(h)));
+        // hold it to see what the listener has received: counts and package names, never text
+        look.getChildAt(look.getChildCount() - 1).setOnLongClickListener(v -> {
+            new android.app.AlertDialog.Builder(h, Th.dialog(h)).setTitle("What Shelf counts")
+                    .setMessage(DotService.report(h)).setPositiveButton("Done", null).show();
+            return true;
+        });
         Switch count = toggle(look, "Show the number", "Writes how many are waiting instead of a plain dot.",
                 DotService.showCount, h::setNotificationCount);
         if (!dots) {

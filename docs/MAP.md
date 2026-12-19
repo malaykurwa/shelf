@@ -348,7 +348,7 @@ Used by: Backup, IconView, LauncherActivity, SettingsView, WelcomeView
 
 Notification counts per package.
 
-- **Keep:** Keeps counts only, never content. Recounts from the active list, leaving out the key just removed (the list can still hold it) and notifications with no title and text. LauncherActivity.onResume calls resync() to recount and to ask Android to rebind a dropped listener, because a missed callback otherwise leaves the count stale until the next one.
+- **Keep:** Keeps counts only, never content. Recounts from the active list, leaving out the key just removed (the list can still hold it) and notifications with no title and text. LauncherActivity.onResume calls resync() to recount and to ask Android to rebind a dropped listener, because a missed callback otherwise leaves the count stale until the next one. report() feeds the dialog on a long press of Notification dots in Settings: counts and package names only.
 - **Also check:** Privacy promise in README.
 
 ### Th

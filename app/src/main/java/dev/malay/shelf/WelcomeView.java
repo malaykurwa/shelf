@@ -37,7 +37,8 @@ final class WelcomeView extends FrameLayout {
      * shown once to people updating, so it should list only what changed for them.
      */
     private static final String[][] NEWS = {
-        {"Locked, still useful", "With the layout locked, hold an icon for App info, Uninstall and shortcuts. Nothing moves, and drops no longer make folders."},
+        {"Counts that follow", "Notification counts are rechecked whenever you return home, and reconnect if Android drops them."},
+        {"What Shelf counts", "Hold Notification dots in Settings to see what Shelf is receiving, without any message text."},
     };
     private static final int STEPS = 3;
 
