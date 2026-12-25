@@ -23,7 +23,8 @@ final class PagedView extends ViewGroup {
         void onScroll(float pagePosition);
     }
 
-    private static final int REST = 0, SCROLL = 1, SWIPE = 2; // SWIPE is vertical, either way
+    private static final int REST = 0, SCROLL = 1, SWIPE = 2, // SWIPE is vertical, either way
+            HELD = 3; // the long press fired: the rest of this touch does nothing
 
     Listener listener;
     private final Scroller scroller;
@@ -36,6 +37,7 @@ final class PagedView extends ViewGroup {
     private final Runnable longPress = new Runnable() {
         @Override public void run() {
             if (state == REST && listener != null && !hitsChild(downX, downY)) {
+                state = HELD;
                 listener.onLongPress(downX, downY);
             }
         }
@@ -82,6 +84,13 @@ final class PagedView extends ViewGroup {
     }
 
     // ---- layout ------------------------------------------------------------------------
+
+    /** Lays out pages that were just set now, not in the next frame, for a caller about to read their cells. */
+    void layoutPages() {
+        measure(MeasureSpec.makeMeasureSpec(getWidth(), MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(getHeight(), MeasureSpec.EXACTLY));
+        layout(getLeft(), getTop(), getRight(), getBottom());
+    }
 
     @Override
     protected void onMeasure(int wSpec, int hSpec) {

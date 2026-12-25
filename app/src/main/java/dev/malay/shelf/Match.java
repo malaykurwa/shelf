@@ -2,6 +2,7 @@ package dev.malay.shelf;
 
 import java.text.Normalizer;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 /** How well a search query matches a title (and its keywords). Pure Java, no Android. */
 final class Match {
@@ -10,6 +11,9 @@ final class Match {
     static final int EXACT = 100, PREFIX = 80, WORD_START = 60, SUBSTRING = 40, FUZZY = 20, TYPO = 15;
     /** A keyword hit ranks just below the same kind of hit on the title. */
     static final int KEYWORD_PENALTY = 10;
+
+    // compiled once: these run for every title and keyword on every keystroke
+    private static final Pattern MARKS = Pattern.compile("\\p{M}"), WORD_BREAK = Pattern.compile("[^\\p{L}\\p{N}]+");
 
     /**
      * 0 means no match. Exact beats prefix, then the start of a later word, then a substring, then
@@ -26,8 +30,14 @@ final class Match {
 
     static String norm(String s) {
         if (s == null) return "";
-        return Normalizer.normalize(s, Normalizer.Form.NFD).replaceAll("\\p{M}", "")
-                .toLowerCase(Locale.ROOT).trim();
+        if (!ascii(s)) s = MARKS.matcher(Normalizer.normalize(s, Normalizer.Form.NFD)).replaceAll("");
+        return s.toLowerCase(Locale.ROOT).trim();
+    }
+
+    /** Plain ASCII has no accents to strip. */
+    private static boolean ascii(String s) {
+        for (int i = 0; i < s.length(); i++) if (s.charAt(i) >= 0x80) return false;
+        return true;
     }
 
     private static int tier(String q, String t) {
@@ -49,7 +59,7 @@ final class Match {
      */
     private static boolean typo(String q, String t) {
         if (q.length() < 4) return false;
-        for (String w : t.split("[^\\p{L}\\p{N}]+")) {
+        for (String w : WORD_BREAK.split(t)) {
             if (w.isEmpty()) continue;
             for (int len = q.length() - 1; len <= q.length() + 1; len++) {
                 if (len > 0 && len <= w.length() && oneEdit(q, w.substring(0, len))) return true;

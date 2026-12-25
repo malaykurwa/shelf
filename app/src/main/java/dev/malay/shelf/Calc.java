@@ -83,7 +83,10 @@ final class Calc {
 
     private double power() {
         double base = atom();
-        return eat('^') ? Math.pow(base, unary()) : base;
+        if (!eat('^')) return base;
+        double v = Math.pow(base, unary());
+        percentTerm = false; // "5%^2" and "2^50%" are plain numbers: only a bare "5%" applies to the left side
+        return v;
     }
 
     private double atom() {

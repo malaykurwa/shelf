@@ -4,6 +4,25 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Fixed
+- Tapping a widget too big for any page crashed Shelf. It now waits on a new page.
+- Going Home or Back while dragging a widget's resize handle could crash Shelf.
+- Moving a second app or folder in the drawer undid every earlier move.
+- Holding a drawer app low on the screen closed the drawer, and holding an icon near the edge could turn the page, before you dragged anything.
+- After the home screen menu opened, moving the same finger could open the drawer or turn the page behind it.
+- Swiping up from an empty dock slot opens the drawer.
+- Holding the drawer's search field no longer picks up an app scrolled behind it.
+- Icon size and other sliders apply when changed with TalkBack or a keyboard.
+- App names follow a change of the phone's language.
+- Notification dots sit on the icon when columns are narrow or icons are large.
+- The widget picker treats the personal and work copies of an app's widgets separately.
+- Restoring a backup with out-of-range grid sizes no longer breaks the home screen.
+- Cancelling a widget's setup no longer leaves an empty page showing.
+- Calculator: a percentage inside a power, as in 100+2^50%, is a plain number.
+
+### Changed
+- Installing, updating or removing an app redraws only the icons that changed.
+
 ## [0.5.3] - 2026-12-18
 
 ### Fixed

@@ -177,7 +177,7 @@ final class IconView extends View {
         }
         drawArt(c, left, top, iconSize);
         int waiting = checked ? 0 : DotService.count(dotKeys);
-        if (waiting > 0) drawBadge(c, left, top, waiting);
+        if (waiting > 0) drawBadge(c, left, top, iconSize, waiting);
         if (checked) {
             float br = U.dp(getContext(), 10), bx = left + iconSize + U.dp(getContext(), 1), by = top;
             ring.setStyle(Paint.Style.FILL);
@@ -197,16 +197,16 @@ final class IconView extends View {
     }
 
     /** A dot on the icon's top right corner, or a pill with the number when the user asked for counts. */
-    private void drawBadge(Canvas c, float left, float top, int waiting) {
+    private void drawBadge(Canvas c, float left, float top, float size, int waiting) {
         boolean count = DotService.showCount;
-        float radius = iconSize * (count ? 0.18f : 0.11f), edge = U.dp(getContext(), 1.5f);
+        float radius = size * (count ? 0.18f : 0.11f), edge = U.dp(getContext(), 1.5f);
         String n = waiting > 99 ? "99+" : String.valueOf(waiting);
         ring.setStyle(Paint.Style.FILL);
         ring.setTextSize(radius * 1.3f);
         ring.setTextAlign(Paint.Align.CENTER);
         ring.setFakeBoldText(true);
         float width = count ? Math.max(radius * 2, ring.measureText(n) + radius) : radius * 2;
-        float right = left + iconSize, cy = top + radius;
+        float right = left + size, cy = top + radius;
         r.set(right - width, cy - radius, right, cy + radius);
         r.inset(-edge, -edge);
         ring.setColor(Color.WHITE);

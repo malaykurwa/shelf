@@ -6,6 +6,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.IntentSender;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.LauncherActivityInfo;
 import android.content.pm.LauncherApps;
 import android.content.pm.LauncherUserInfo;
@@ -33,6 +34,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeSet;
@@ -58,12 +60,15 @@ final class Apps {
         final long installed;
         /** ApplicationInfo.CATEGORY_*, used to name new folders. */
         final int category;
+        /** What this was drawn from: {@link #reload} keeps the app while it is the same. */
+        private final List<Object> basis;
 
-        App(AppKey key, String label, Bitmap icon, long installed, int category) {
+        App(AppKey key, String label, Bitmap icon, long installed, int category, List<Object> basis) {
             super(label, icon);
             this.key = key;
             this.installed = installed;
             this.category = category;
+            this.basis = basis;
         }
     }
 
@@ -90,6 +95,8 @@ final class Apps {
     boolean themed;
 
     private final HashMap<AppKey, App> map = new HashMap<>();
+    /** Packages ({@link AppKey#pkg}) that changed since the last {@link Listener#onChanged}: draw them again. */
+    private final HashSet<String> stale = new HashSet<>();
     private final HashMap<String, Face> shortcutFaces = new HashMap<>();
     private final Context ctx;
     private final LauncherApps la;
@@ -184,6 +191,7 @@ final class Apps {
 
     // ---- apps --------------------------------------------------------------------------
 
+    /** Lists every app again. Only new or changed ones are drawn: that is most of the time this takes. */
     void reload() {
         ArrayList<App> mine = new ArrayList<>(), hidden = new ArrayList<>(), tucked = new ArrayList<>();
         java.util.Set<String> hiddenKeys = hiddenKeys();
@@ -202,12 +210,19 @@ final class Apps {
             for (LauncherActivityInfo i : la.getActivityList(null, u)) {
                 ComponentName cn = i.getComponentName();
                 if (cn.getPackageName().equals(ctx.getPackageName())) continue; // hide ourselves
-                Drawable d = themed ? themedIcon(i) : null;
-                if (d == null) d = i.getBadgedIcon(0);
                 AppKey key = new AppKey(cn, user);
-                boolean archived = Build.VERSION.SDK_INT >= 35 && i.getApplicationInfo().isArchived;
-                App app = new App(key, String.valueOf(i.getLabel()), render(d, paused, archived), i.getFirstInstallTime(),
-                        i.getApplicationInfo().category);
+                ApplicationInfo ai = i.getApplicationInfo();
+                boolean archived = Build.VERSION.SDK_INT >= 35 && ai.isArchived;
+                // every install or update gets a new sourceDir
+                List<Object> basis = Arrays.asList(ai.sourceDir, ai.category, themed, paused, archived);
+                App app = map.get(key);
+                if (app == null || ai.sourceDir == null || !app.basis.equals(basis)
+                        || stale.contains(AppKey.pkg(cn.getPackageName(), user))) {
+                    Drawable d = themed ? themedIcon(i) : null;
+                    if (d == null) d = i.getBadgedIcon(0);
+                    app = new App(key, String.valueOf(i.getLabel()), render(d, paused, archived), i.getFirstInstallTime(),
+                            ai.category, basis);
+                }
                 (priv ? hidden : hiddenKeys.contains(key.flat()) ? tucked : mine).add(app);
             }
         }
@@ -591,13 +606,17 @@ final class Apps {
     void listen(final Listener l, Handler h) {
         // installs and profile changes come in bursts (a new work profile is dozens): reload once
         handler = h;
-        changed = l::onChanged;
+        // cleared only here: a reload for another reason during the wait must not use the marks up
+        changed = () -> {
+            l.onChanged();
+            stale.clear();
+        };
         callback = new LauncherApps.Callback() {
             @Override public void onPackageRemoved(String p, UserHandle u) { l.onRemoved(p, serialOf(u)); }
-            @Override public void onPackageAdded(String p, UserHandle u) { changedSoon(); }
-            @Override public void onPackageChanged(String p, UserHandle u) { changedSoon(); }
-            @Override public void onPackagesAvailable(String[] p, UserHandle u, boolean r) { changedSoon(); }
-            @Override public void onPackagesUnavailable(String[] p, UserHandle u, boolean r) { changedSoon(); }
+            @Override public void onPackageAdded(String p, UserHandle u) { changedSoon(u, p); }
+            @Override public void onPackageChanged(String p, UserHandle u) { changedSoon(u, p); }
+            @Override public void onPackagesAvailable(String[] p, UserHandle u, boolean r) { changedSoon(u, p); }
+            @Override public void onPackagesUnavailable(String[] p, UserHandle u, boolean r) { changedSoon(u, p); }
             @Override public void onShortcutsChanged(String p, List<ShortcutInfo> s, UserHandle u) {
                 l.onShortcuts(AppKey.pkg(p, serialOf(u)));
             }
@@ -614,6 +633,12 @@ final class Apps {
             f.addAction("android.intent.action." + a);
         }
         ctx.registerReceiver(profiles, f, null, h, Context.RECEIVER_NOT_EXPORTED);
+    }
+
+    private void changedSoon(UserHandle u, String... pkgs) {
+        long user = serialOf(u);
+        for (String p : pkgs) stale.add(AppKey.pkg(p, user));
+        changedSoon();
     }
 
     private void changedSoon() {

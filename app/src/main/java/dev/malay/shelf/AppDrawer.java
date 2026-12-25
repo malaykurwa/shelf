@@ -34,6 +34,7 @@ import android.widget.Toast;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.Locale;
@@ -483,7 +484,7 @@ final class AppDrawer extends FrameLayout {
             // drop ticks for apps that are no longer installed
             selected.retainAll(installedSet());
         } else if (q.isEmpty() && !privateTab) {
-            shown.addAll(autoOrder());
+            shown.addAll(autoOrder(members));
             applyFreeOrder(shown);
         } else {
             for (Apps.App a : privateTab ? host.apps.privateList : host.apps.list) {
@@ -547,9 +548,8 @@ final class AppDrawer extends FrameLayout {
     }
 
     /** Automatic order: folders in their own order, then apps A-Z. */
-    private ArrayList<Object> autoOrder() {
+    private ArrayList<Object> autoOrder(HashSet<AppKey> members) {
         ArrayList<Object> base = new ArrayList<>(host.store.drawerFolders());
-        HashSet<AppKey> members = host.store.drawerMembers();
         for (Apps.App a : host.apps.list) if (!members.contains(a.key)) base.add(a);
         return base;
     }
@@ -560,7 +560,7 @@ final class AppDrawer extends FrameLayout {
 
     /** Keys of the drawer exactly as it looks right now (so a reorder never makes anything jump). */
     ArrayList<String> currentKeys() {
-        ArrayList<Object> list = autoOrder();
+        ArrayList<Object> list = autoOrder(host.store.drawerMembers());
         applyFreeOrder(list);
         ArrayList<String> out = new ArrayList<>();
         for (Object o : list) out.add(keyOfEntry(o));
@@ -569,14 +569,13 @@ final class AppDrawer extends FrameLayout {
 
     /** Stable sort by the user's free order; entries not in it (new apps) stay at the end. */
     private void applyFreeOrder(ArrayList<Object> list) {
-        final ArrayList<String> order = host.store.drawerOrder;
+        ArrayList<String> order = host.store.drawerOrder;
         if (order.isEmpty()) return;
-        Collections.sort(list, new Comparator<Object>() {
-            @Override public int compare(Object a, Object b) {
-                int x = order.indexOf(keyOfEntry(a)), y = order.indexOf(keyOfEntry(b));
-                return Integer.compare(x < 0 ? Integer.MAX_VALUE : x, y < 0 ? Integer.MAX_VALUE : y);
-            }
-        });
+        HashMap<String, Integer> rankOfKey = new HashMap<>();
+        for (int i = 0; i < order.size(); i++) rankOfKey.putIfAbsent(order.get(i), i);
+        HashMap<Object, Integer> rank = new HashMap<>();
+        for (Object o : list) rank.put(o, rankOfKey.getOrDefault(keyOfEntry(o), Integer.MAX_VALUE));
+        list.sort(Comparator.comparing(rank::get));
     }
 
     private HashSet<AppKey> installedSet() {
@@ -905,7 +904,10 @@ final class AppDrawer extends FrameLayout {
     int positionAt(float rawX, float rawY) {
         int[] l = new int[2];
         grid.getLocationOnScreen(l);
-        return grid.pointToPosition((int) (rawX - l[0]), (int) (rawY - l[1]));
+        int x = (int) (rawX - l[0]), y = (int) (rawY - l[1]);
+        // pointToPosition also finds the clipped part of a half-scrolled row, behind the views around the grid
+        if (grid.getVisibility() != VISIBLE || x < 0 || y < 0 || x >= grid.getWidth() || y >= grid.getHeight()) return -1;
+        return grid.pointToPosition(x, y);
     }
 
     View viewAt(int pos) {

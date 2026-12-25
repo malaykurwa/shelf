@@ -521,7 +521,101 @@ public class LauncherFlowsTest {
         removeIcon("My own name");
     }
 
+    @Test
+    public void draggingOnAfterTheHomeMenuOpensDoesNothingElse() {
+        awaitHome();
+        Point from = new Point(d.getDisplayWidth() / 2, d.getDisplayHeight() / 2);
+        Point to = new Point(from.x, d.getDisplayHeight() / 6);
+        d.swipe(new Point[]{from, from, to}, 200); // ~1 s hold, then up without letting go
+        assertNotNull("the menu stays", find(By.text("Add page")));
+        d.waitForIdle();
+        assertFalse("the drawer did not open under it", d.hasObject(By.text("Search apps")));
+        d.pressBack();
+    }
+
+    @Test
+    public void swipeUpFromAnEmptyDockSlotOpensTheDrawer() {
+        awaitHome();
+        Point slot = find(By.desc("Camera")).getVisibleCenter();
+        removeIcon("Camera");
+        d.swipe(slot.x, slot.y, slot.x, d.getDisplayHeight() / 2, 20);
+        assertNotNull("drawer open", find(By.text("Search apps")));
+        d.pressBack();
+        awaitHome();
+        find(By.text("Undo")).click();
+        assertNotNull("Camera is back", find(By.desc("Camera")));
+    }
+
+    @Test
+    public void widgetWithNoRoomOnAnyPageWaitsOnANewOne() {
+        openWidgetPicker();
+        find(By.text("Search widgets")).setText("analog");
+        find(By.desc(Pattern.compile("Analog, .*"))).findObject(By.text(Pattern.compile("5 \u00D7 6"))).click(); // the whole grid
+        find(By.desc("Analog, 5 \u00D7 6")).click();
+        assertTrue("picker went away", d.wait(Until.gone(By.text("Widgets")), WAIT));
+        awaitHome();
+        assertFalse("the new page is in view, not the one with icons", d.hasObject(By.desc("Clock")));
+        d.pressBack();
+        assertNotNull("Back returns to the picker", find(By.text("Widgets")));
+        d.pressHome();
+        assertNotNull("the first page again", find(By.desc("Clock")));
+    }
+
+    @Test
+    public void iconSizeAppliesWithoutATouch() {
+        Point p = new Point(d.getDisplayWidth() / 2, d.getDisplayHeight() / 2);
+        d.swipe(p.x, p.y, p.x, p.y, 200);
+        find(By.text("Settings")).click();
+        assertNotNull(find(By.scrollable(true)).scrollUntil(Direction.DOWN, Until.findObject(By.desc("Icon size"))));
+        assertEquals("105% is saved", 105, iconPctAfterSetting(7)); // steps of 5 from 70
+        assertEquals("back to normal", 100, iconPctAfterSetting(6));
+        d.pressBack();
+    }
+
+    @Test
+    public void secondDrawerReorderKeepsTheFirst() {
+        openDrawer();
+        dragInDrawer("YouTube", "Chrome");
+        assertEquals("YouTube is just before Chrome", drawerIndex("Chrome") - 1, drawerIndex("YouTube"));
+        dragInDrawer("Photos", "Files");
+        assertEquals("Photos is just before Files", drawerIndex("Files") - 1, drawerIndex("Photos"));
+        assertEquals("YouTube stayed", drawerIndex("Chrome") - 1, drawerIndex("YouTube"));
+        find(By.desc("More options")).click();
+        find(By.textStartsWith("Sort A")).click(); // back to automatic for the other tests
+        d.pressBack();
+    }
+
     // ---- helpers ----
+
+    /** Carries a drawer app to the left edge of another, which puts it before that one. */
+    private void dragInDrawer(String app, String target) {
+        Point from = find(By.desc(app)).getVisibleCenter();
+        Rect cell = find(By.desc(target)).getVisibleBounds();
+        Point to = new Point(cell.left + cell.width() / 25, cell.centerY()); // past the merge zone, which grows on hover
+        d.swipe(new Point[]{from, from, to, to}, 60);
+        d.waitForIdle();
+    }
+
+    private int drawerIndex(String app) {
+        java.util.List<UiObject2> cells = find(By.clazz("android.widget.GridView")).getChildren();
+        for (int i = 0; i < cells.size(); i++) if (app.equals(cells.get(i).getContentDescription())) return i;
+        return -1;
+    }
+
+    /** Moves the Icon size slider the way TalkBack does and returns what was saved. */
+    private int iconPctAfterSetting(int progress) {
+        AccessibilityNodeInfo root = InstrumentationRegistry.getInstrumentation().getUiAutomation().getRootInActiveWindow();
+        android.os.Bundle to = new android.os.Bundle();
+        to.putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, progress);
+        for (AccessibilityNodeInfo n : root.findAccessibilityNodeInfosByText("Icon size")) {
+            if ("android.widget.SeekBar".contentEquals(n.getClassName())) {
+                assertTrue(n.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.getId(), to));
+            }
+        }
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+        return InstrumentationRegistry.getInstrumentation().getTargetContext()
+                .getSharedPreferences("prefs", Context.MODE_PRIVATE).getInt("iconPct", 100);
+    }
 
     private void removeIcon(String desc) {
         Point p = find(By.desc(desc)).getVisibleCenter();

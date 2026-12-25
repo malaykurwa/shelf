@@ -319,15 +319,21 @@ final class SettingsView extends FrameLayout {
         sb.setContentDescription(title);
         sb.setPadding(U.dp(h, 4), U.dp(h, 10), U.dp(h, 4), U.dp(h, 4));
         sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            private boolean dragging;
+
             @Override public void onProgressChanged(SeekBar b, int p, boolean fromUser) {
                 int v = min + p * step;
                 shown.setText(valueText(v, unit));
                 if (!fromUser) return;
                 change.to(v);
                 updatePreview();
+                if (!dragging) apply(); // TalkBack and the keyboard step it with no touch to release
             }
-            @Override public void onStartTrackingTouch(SeekBar b) {}
-            @Override public void onStopTrackingTouch(SeekBar b) { apply(); }
+            @Override public void onStartTrackingTouch(SeekBar b) { dragging = true; }
+            @Override public void onStopTrackingTouch(SeekBar b) {
+                dragging = false;
+                apply();
+            }
         });
         box.addView(sb);
         card.addView(box);

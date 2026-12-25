@@ -282,6 +282,7 @@ final class Widgets {
     private void cancelPending(String msg) {
         if (pendingWidgetId >= 0) delete(pendingWidgetId);
         forgetPending();
+        host.rebind(); // a widget dropped on a new page leaves that page showing until it is added
         if (msg != null) toast(msg);
     }
 

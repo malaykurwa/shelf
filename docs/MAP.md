@@ -61,7 +61,7 @@ Used by: AppDrawer, Backup, LauncherActivity, Search, SettingsView
 
 Installed apps, icons, profiles, shortcuts, hidden list.
 
-- **Keep:** Lists: list (drawer), hiddenList (search only), privateList (never saved). A paused profile lists nothing, which is not uninstall.
+- **Keep:** Lists: list (drawer), hiddenList (search only), privateList (never saved). A paused profile lists nothing, which is not uninstall. reload() reuses an App while its basis (sourceDir, category, themed, paused, archived) is the same and no package event marked it stale; anything new that changes a label or icon must join the basis, mark the package or recreate the activity. The listener's onChanged must call reload(): the marks are cleared right after it.
 - **Also check:** Drawer, search, pruneMissing, pin sync, private guards.
 
 ### Backup
@@ -90,7 +90,7 @@ Used by: AppDrawer, Backup, FolderPopup, Search, SettingsView, SpotlightView, Un
 
 The hub: home, drag and drop, menus, settings values, restore, gestures.
 
-- **Keep:** rebind() redraws from Store; Back order is in handleBack; Lock layout is checked in beginDragFromItem and beginDragFromWidget only.
+- **Keep:** rebind() redraws from Store; Back order is in handleBack; Lock layout is checked in beginDragFromItem and beginDragFromWidget only. A drag counts as moved only once the finger leaves its start (dragMoved); until then no page flip, pill or auto-scroll. Grid and icon sizes are set only in setSizes(), which clamps them.
 - **Also check:** The UI flow tests. Almost any change lands here.
 
 ### PagedView
@@ -99,7 +99,7 @@ Used by: LauncherActivity
 
 Pages, long press on empty space, swipe up (drawer) and down (search).
 
-- **Keep:** Gesture thresholds decide what the other gestures mean.
+- **Keep:** Gesture thresholds decide what the other gestures mean. After the long press fires, the rest of that touch does nothing. layoutPages() lays new pages out at once for a drag that reads their cells.
 - **Also check:** Drawer, search, widget drag.
 
 ### SwipeUpLayout
@@ -108,7 +108,7 @@ Used by: LauncherActivity
 
 Swipe up on the dock.
 
-- **Keep:** Same meaning as swipe up on a page.
+- **Keep:** Same meaning as swipe up on a page. Works from an empty slot as well as from an icon.
 - **Also check:** PagedView.
 
 ### CellLayout
@@ -173,7 +173,7 @@ Used by: LauncherActivity
 
 App list, folders tray, tabs, organize mode.
 
-- **Keep:** Pull down from the top or swipe up from a rested end dismisses; the A-Z strip never does. Its search bar setting is its own (searchBottom).
+- **Keep:** Pull down from the top or swipe up from a rested end dismisses; the A-Z strip never does. Its search bar setting is its own (searchBottom). positionAt is -1 outside the visible grid; every hit test goes through it.
 - **Also check:** Back, keyboard insets, drag from drawer, private tab.
 
 ### LetterStrip
@@ -218,7 +218,7 @@ Used by: Search, SpotlightView
 
 Arithmetic in search.
 
-- **Keep:** Pure.
+- **Keep:** Pure. Only a bare N% after + or - is a share of the left side; in a power or brackets it is a plain number.
 - **Also check:** SearchLogicTest.
 
 ### Picks
@@ -247,7 +247,7 @@ Used by: LauncherActivity, PinActivity
 
 Picker, binding, setup screens, placed views.
 
-- **Keep:** Widget ids must be released when an item goes. Private space widgets are not offered. Pending state survives a restart.
+- **Keep:** Widget ids must be released when an item goes. Private space widgets are not offered. Pending state survives a restart. Cancelling a pending widget rebinds, so a page added for it goes away.
 - **Also check:** Restore, remove, uninstall, profile removal.
 
 ### WidgetPicker
@@ -256,7 +256,7 @@ Used by: LauncherActivity
 
 The picker sheet.
 
-- **Keep:** Draws WidgetCatalog; sizes come from WidgetSpans.
+- **Keep:** Draws WidgetCatalog; sizes come from WidgetSpans. Cards and picked sizes are kept per entry (app and profile), never per component.
 - **Also check:** Keyboard insets.
 
 ### WidgetCatalog
@@ -292,7 +292,7 @@ Used by: LauncherActivity
 
 Resize handles.
 
-- **Keep:** Only free cells inside the grid.
+- **Keep:** Only free cells inside the grid. It can close while a handle is still held.
 - **Also check:** Store.resizeWidget.
 
 ### PinActivity
@@ -321,7 +321,7 @@ Used by: LauncherActivity
 
 Settings and Hidden apps pages.
 
-- **Keep:** Changes apply at once. Back leaves a sub-page first. A new setting also needs Reset and Backup considered.
+- **Keep:** Changes apply at once. Back leaves a sub-page first. A new setting also needs Reset and Backup considered. A slider applies on release, or at once when TalkBack or the keyboard moves it.
 - **Also check:** theme-settings recipe, UI tests.
 
 ### WelcomeView

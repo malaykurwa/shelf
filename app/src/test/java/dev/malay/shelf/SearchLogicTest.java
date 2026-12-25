@@ -27,6 +27,17 @@ public class SearchLogicTest {
     }
 
     @Test
+    public void normFoldsCaseAndAccentsAndTrims() {
+        assertEquals("", Match.norm(null));
+        assertEquals("", Match.norm("  "));
+        assertEquals("google chrome 2", Match.norm(" Google CHROME 2\t"));
+        assertEquals("cafe", Match.norm("CAF\u00c9")); // one precomposed letter
+        assertEquals("cafe", Match.norm("Cafe\u0301")); // a plain letter and a combining accent
+        assertEquals("my resume \u6771\u4eac", Match.norm("My R\u00e9sum\u00e9 \u6771\u4eac"));
+        assertEquals("i", Match.norm("\u0130")); // Turkish dotted capital
+    }
+
+    @Test
     public void matchUsesKeywordsBelowTheTitle() {
         assertTrue(Match.score("wifi", "Wi-Fi", "wifi") > Match.score("wifi", "Wi-Fi"));
         assertTrue(Match.score("chrome", "Chrome") > Match.score("chrome", "New tab", "Chrome"));
@@ -58,6 +69,16 @@ public class SearchLogicTest {
         assertNull(Calc.eval("20%")); // a bare percentage is not a sum to show
         assertEquals(105.0, Calc.eval("100 + (5)"), 1e-9);
         assertEquals(100.05, Calc.eval("100 + (5%)"), 1e-9); // in brackets it is a plain 0.05
+    }
+
+    @Test
+    public void calcPercentageInAPowerIsAPlainNumber() {
+        assertEquals(100 + Math.sqrt(2), Calc.eval("100+2^50%"), 1e-9); // not (2^0.5)% of the 100
+        assertEquals(10.0025, Calc.eval("10+5%^2"), 1e-9);
+        assertEquals(100 - Math.sqrt(2), Calc.eval("100-2^50%"), 1e-9);
+        assertEquals(96.0, Calc.eval("80+20%"), 1e-9);
+        assertEquals(95.0, Calc.eval("100-5%"), 1e-9);
+        assertEquals(95.0, Calc.eval("100+-5%"), 1e-9); // a signed percentage is still one
     }
 
     @Test

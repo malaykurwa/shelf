@@ -3,7 +3,6 @@ package dev.malay.shelf;
 import android.annotation.SuppressLint;
 import android.appwidget.AppWidgetHostView;
 import android.appwidget.AppWidgetProviderInfo;
-import android.content.ComponentName;
 import android.content.Context;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
@@ -72,8 +71,8 @@ final class WidgetPicker extends FrameLayout {
     private final HashSet<String> expanded = new HashSet<>();
     private final HashMap<String, Drawable> appIcons = new HashMap<>();
     /** Cards are built the first time their app is expanded and kept while the picker is open. */
-    private final HashMap<ComponentName, View> cards = new HashMap<>();
-    private final HashMap<ComponentName, WidgetSpans.Span> chosen = new HashMap<>();
+    private final HashMap<WidgetCatalog.Entry<AppWidgetProviderInfo>, View> cards = new HashMap<>();
+    private final HashMap<WidgetCatalog.Entry<AppWidgetProviderInfo>, WidgetSpans.Span> chosen = new HashMap<>();
     private State state = State.CLOSED;
 
     private float downY;
@@ -283,7 +282,7 @@ final class WidgetPicker extends FrameLayout {
     // ---- cards ---------------------------------------------------------------------------------
 
     private View card(WidgetCatalog.Entry<AppWidgetProviderInfo> e) {
-        View cached = cards.get(e.handle.provider);
+        View cached = cards.get(e);
         if (cached != null) return cached;
         int previewH = U.dp(host, PREVIEW_DP);
         int naturalW = cellW * e.size.x, naturalH = cellH * e.size.y;
@@ -324,7 +323,7 @@ final class WidgetPicker extends FrameLayout {
             t.setGravity(Gravity.CENTER);
             t.setPadding(U.dp(host, 8), U.dp(host, 4), U.dp(host, 8), U.dp(host, 4));
             t.setOnClickListener(v -> {
-                chosen.put(e.handle.provider, sz);
+                chosen.put(e, sz);
                 markChips(all, e.sizes, sz);
                 c.setContentDescription(e.label + ", " + sz);
             });
@@ -363,13 +362,13 @@ final class WidgetPicker extends FrameLayout {
                 return true;
             }
         });
-        cards.put(e.handle.provider, c);
+        cards.put(e, c);
         return c;
     }
 
     /** The size picked on this card, else the default. */
     private WidgetSpans.Span chosen(WidgetCatalog.Entry<AppWidgetProviderInfo> e) {
-        WidgetSpans.Span s = chosen.get(e.handle.provider);
+        WidgetSpans.Span s = chosen.get(e);
         return s != null ? s : e.size;
     }
 

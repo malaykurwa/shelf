@@ -126,6 +126,7 @@ final class WidgetResizeFrame extends FrameLayout {
         @SuppressLint("ClickableViewAccessibility") // a drag, not a click; the frame's own tap commits
         @Override
         public boolean onTouch(View v, MotionEvent e) {
+            if (page == null) return true; // Home or Back closed the frame under the finger
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                     downX = e.getRawX();

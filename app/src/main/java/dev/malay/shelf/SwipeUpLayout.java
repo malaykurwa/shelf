@@ -27,18 +27,21 @@ final class SwipeUpLayout extends FrameLayout {
                 swiping = false;
                 break;
             case MotionEvent.ACTION_MOVE:
-                float dy = e.getY() - downY, dx = e.getX() - downX;
-                if (dy < -slop && Math.abs(dy) > Math.abs(dx)) {
-                    swiping = true;
-                    return true;
-                }
+                detectSwipe(e);
                 break;
         }
-        return false;
+        return swiping;
+    }
+
+    private void detectSwipe(MotionEvent e) {
+        float dy = e.getY() - downY, dx = e.getX() - downX;
+        if (dy < -slop && Math.abs(dy) > Math.abs(dx)) swiping = true;
     }
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {
+        // on an empty slot no child takes the touch, so its moves come only here, never to onInterceptTouchEvent
+        if (e.getActionMasked() == MotionEvent.ACTION_MOVE) detectSwipe(e);
         if (e.getActionMasked() == MotionEvent.ACTION_UP && swiping && downY - e.getY() > dist
                 && onSwipeUp != null) {
             onSwipeUp.run();

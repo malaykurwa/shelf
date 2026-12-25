@@ -94,6 +94,8 @@ public class LauncherActivity extends Activity {
     // drag state
     boolean dragging;
     private boolean dragExtraPage, mergeReady;
+    /** The finger has left the spot where the drag began. Until then it is a hold, which only shows the menu. */
+    private boolean dragMoved;
     Item dragItem;
     private int dragFrom;
     private ImageView proxy;
@@ -108,6 +110,7 @@ public class LauncherActivity extends Activity {
     private boolean lastDark;
     private float lastFontScale;
     private int lastDensity;
+    private android.os.LocaleList lastLocales;
     private float lastX, lastY, dragStartX, dragStartY;
     private int tKind, tPage, tX, tY, tIndex;
     private Object trayTarget;
@@ -174,6 +177,7 @@ public class LauncherActivity extends Activity {
         lastDark = Th.dark(this);
         lastFontScale = getResources().getConfiguration().fontScale;
         lastDensity = getResources().getConfiguration().densityDpi;
+        lastLocales = systemLocales();
         widgets.restorePending();
 
         apps.listen(new Apps.Listener() {
@@ -237,7 +241,10 @@ public class LauncherActivity extends Activity {
                 }
             } else {
                 AppWidgetProviderInfo info = widgets.info(p.widgetId);
-                if (info == null) continue;
+                if (info == null) {
+                    widgets.delete(p.widgetId);
+                    continue;
+                }
                 int[] sp = widgets.spansFor(info);
                 Item w = store.newWidget(p.widget, p.user, p.widgetId, sp[0], sp[1]);
                 if (!store.placeWidget(w, page, cols, rows)) widgets.delete(p.widgetId);
@@ -356,11 +363,16 @@ public class LauncherActivity extends Activity {
 
     private void loadSettings() {
         android.content.SharedPreferences sp = getSharedPreferences("prefs", MODE_PRIVATE);
-        cols = clampInt(sp.getInt("homeCols", 5), 3, 6);
-        rows = clampInt(sp.getInt("homeRows", 6), 4, 8);
-        drawerCols = clampInt(sp.getInt("drawerCols", 5), 3, 7);
-        iconScale = clampInt(sp.getInt("iconPct", 100), 70, 125) / 100f;
+        setSizes(sp.getInt("homeCols", 5), sp.getInt("homeRows", 6), sp.getInt("drawerCols", 5), sp.getInt("iconPct", 100));
         layoutLocked = sp.getBoolean(LOCK_PREF, false);
+    }
+
+    /** The one place sizes are set, held to their limits: a backup file can carry any number. */
+    private void setSizes(int c, int r, int dc, int pct) {
+        cols = clampInt(c, 3, 6);
+        rows = clampInt(r, 4, 8);
+        drawerCols = clampInt(dc, 3, 7);
+        iconScale = clampInt(pct, 70, 125) / 100f;
         dockCols = cols;
         iconSize = U.dp(this, 56) * iconScale;
     }
@@ -397,14 +409,10 @@ public class LauncherActivity extends Activity {
     }
 
     void applyLayoutSettings(int c, int r, int dc, int pct, boolean searchBottom, int searchRows) {
-        getSharedPreferences("prefs", MODE_PRIVATE).edit().putInt("homeCols", c).putInt("homeRows", r)
-                .putInt("drawerCols", dc).putInt("iconPct", pct).putInt(SpotlightView.ROWS_PREF, searchRows).apply();
-        cols = c;
-        rows = r;
-        dockCols = c;
-        drawerCols = dc;
-        iconScale = pct / 100f;
-        iconSize = U.dp(this, 56) * iconScale;
+        setSizes(c, r, dc, pct);
+        getSharedPreferences("prefs", MODE_PRIVATE).edit().putInt("homeCols", cols).putInt("homeRows", rows)
+                .putInt("drawerCols", drawerCols).putInt("iconPct", Math.round(iconScale * 100))
+                .putInt(SpotlightView.ROWS_PREF, clampInt(searchRows, SpotlightView.ROWS_MIN, SpotlightView.ROWS_MAX)).apply();
         store.fitToGrid(cols, rows, dockCols); // icons outside the new grid move to the nearest free cell
         store.normalize();
         store.save();
@@ -701,7 +709,14 @@ public class LauncherActivity extends Activity {
     public void onConfigurationChanged(android.content.res.Configuration c) {
         super.onConfigurationChanged(c);
         boolean sizeChanged = c.fontScale != lastFontScale || c.densityDpi != lastDensity;
-        if (pager != null && (Th.dark(this) != lastDark || sizeChanged)) recreate(); // new colours or sizes
+        if (pager != null && (Th.dark(this) != lastDark || sizeChanged || !systemLocales().equals(lastLocales))) {
+            recreate(); // new colours, sizes or app names
+        }
+    }
+
+    /** The phone's languages, which app names follow. Our own configuration may list them in another order. */
+    private android.os.LocaleList systemLocales() {
+        return getSystemService(android.app.LocaleManager.class).getSystemLocales();
     }
 
     /** Rebuild every page and the dock from the model. Cheap enough to call after any change. */
@@ -757,6 +772,7 @@ public class LauncherActivity extends Activity {
         }
         drawer.rebuild();
         pager.setPages(pages);
+        if (dragging || dragExtraPage) pager.layoutPages(); // the drag reads their cells, maybe before the next frame
         dots.setCount(count);
         dots.setPos(pager.getCurrentPage());
         folderPopup.refresh();
@@ -1061,6 +1077,7 @@ public class LauncherActivity extends Activity {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (pager == null) return; // the crash screen is showing
         widgets.onActivityResult(req, res);
         if (res != RESULT_OK || data == null || data.getData() == null) return;
         if (req == REQ_BACKUP) writeBackup(data.getData());
@@ -1197,6 +1214,10 @@ public class LauncherActivity extends Activity {
                 widgetPicker.unpark();
                 return;
             }
+            if (s.page >= pager.getPageCount()) { // no page has room: show a new one, saved only if the widget lands
+                dragExtraPage = true;
+                rebind();
+            }
             if (s.page != pager.getCurrentPage()) {
                 pager.jumpToPage(s.page);
                 dots.setPos(s.page);
@@ -1211,6 +1232,7 @@ public class LauncherActivity extends Activity {
         }
         placingInfo = info;
         beginDrag(store.newWidget(info.provider, apps.serialOf(info.getProfile()), -1, size.x, size.y), FROM_PICKER, widgetArt(preview), null, null);
+        dragMoved = !held; // after a tap there is no hold to wait out
     }
 
     /** The picked widget was let go: add it at {@code spot}, or back to the picker when it could not land. */
@@ -1246,7 +1268,7 @@ public class LauncherActivity extends Activity {
         dragging = true;
         dragItem = it;
         dragFrom = from;
-        dragExtraPage = false;
+        dragMoved = false;
         mergeReady = false;
         hoverKey = -1;
         proxyW = proxyH = Math.round(iconSize * 1.15f);
@@ -1501,8 +1523,9 @@ public class LauncherActivity extends Activity {
         String tk = AppDrawer.keyOfEntry(target);
         if (dk.equals(tk)) return;
         boolean wasAuto = store.drawerOrder.isEmpty();
-        store.drawerOrder.clear();
-        store.drawerOrder.addAll(drawer.currentKeys()); // what you see, including apps installed since
+        ArrayList<String> now = drawer.currentKeys(); // what you see, including apps installed since
+        store.drawerOrder.clear(); // only now: currentKeys reads it
+        store.drawerOrder.addAll(now);
         if (wasAuto) Toast.makeText(this, "Drawer order is now manual", Toast.LENGTH_SHORT).show();
         store.moveDrawerKey(dk, tk, after);
         store.save();
@@ -1711,7 +1734,10 @@ public class LauncherActivity extends Activity {
     }
 
     private void onDragMove(float rx, float ry) {
-        if (movedFromStart(rx, ry)) dismissMenu();
+        if (movedFromStart(rx, ry)) {
+            dragMoved = true;
+            dismissMenu();
+        }
         int[] rl = new int[2];
         root.getLocationOnScreen(rl);
         float x = rx - rl[0], y = ry - rl[1];
@@ -1735,11 +1761,11 @@ public class LauncherActivity extends Activity {
                 }
             } else if (drawerOpen) {
                 kind = T_DRAWER;
-                drawer.autoScroll(ry);
+                if (dragMoved) drawer.autoScroll(ry);
                 if (drawer.isOrganizing()) {
                     trayTarget = drawer.trayTargetAt(rx, ry);
                     drawer.highlightTray(trayTarget);
-                } else if (dragFrom == FROM_DRAWER && hoverPill(rx, ry)) {
+                } else if (dragMoved && dragFrom == FROM_DRAWER && hoverPill(rx, ry)) {
                     edge = 2;
                 }
             } else {
@@ -1771,7 +1797,7 @@ public class LauncherActivity extends Activity {
                         outlineWanted = true;
                     }
                     int w = root.getWidth(), m = U.dp(this, 28);
-                    edge = rx < m ? -1 : rx > w - m ? 1 : 0;
+                    edge = !dragMoved ? 0 : rx < m ? -1 : rx > w - m ? 1 : 0;
                 }
             }
         }
@@ -2008,7 +2034,7 @@ public class LauncherActivity extends Activity {
         boolean onPill = overPill;
         overPill = false;
         boolean orgMode = drawerOpen && drawer.isOrganizing();
-        boolean tapHold = !movedFromStart(lastX, lastY); // held but not dragged: nothing moves, menu stays
+        boolean tapHold = !dragMoved; // held but not dragged: nothing moves, menu stays
         endDragUi();
         if (from == FROM_PICKER) {
             boolean lands = kind == T_CELL && store.areaFree(it, page, x, y, it.spanX, it.spanY, cols, rows);
