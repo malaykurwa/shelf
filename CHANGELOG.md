@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [0.5.4] - 2026-12-24
+
 ### Fixed
 - Tapping a widget too big for any page crashed Shelf. It now waits on a new page.
 - Going Home or Back while dragging a widget's resize handle could crash Shelf.
