@@ -4,9 +4,6 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
-### Fixed
-- An app's notification dot or count clears when you open the app, from Shelf or by tapping its notification. Before, it stayed until you also dismissed the notification from the tray. The notifications stay in the tray, and anything newer counts again.
-
 ## [0.5.4] - 2026-12-24
 
 ### Fixed

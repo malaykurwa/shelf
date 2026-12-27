@@ -167,8 +167,8 @@ final class SettingsView extends FrameLayout {
         toggle(look, "Themed icons", "Colours icons with your wallpaper. Only apps that offer a themed icon change.",
                 h.apps.themed, h::setThemedIcons);
         boolean dots = DotService.granted(h);
-        link(look, "Notification dots", dots ? "On. A dot shows which apps have something new since you last opened them. Tap to change."
-                        : "Off. Show a dot on apps that have something new since you last opened them. Android asks you to allow it.",
+        link(look, "Notification dots", dots ? "On. A dot shows which apps have something waiting. Tap to change."
+                        : "Off. Show a dot on apps that have something waiting. Android asks you to allow it.",
                 () -> h.startSafely(DotService.accessSettings(h)));
         // hold it to see what the listener has received: counts and package names, never text
         look.getChildAt(look.getChildCount() - 1).setOnLongClickListener(v -> {
@@ -176,7 +176,7 @@ final class SettingsView extends FrameLayout {
                     .setMessage(DotService.report(h)).setPositiveButton("Done", null).show();
             return true;
         });
-        Switch count = toggle(look, "Show the number", "Writes how many are new instead of a plain dot.",
+        Switch count = toggle(look, "Show the number", "Writes how many are waiting instead of a plain dot.",
                 DotService.showCount, h::setNotificationCount);
         if (!dots) {
             count.setEnabled(false);

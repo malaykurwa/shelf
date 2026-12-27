@@ -16,9 +16,6 @@ words and gestures everywhere.
 - **Pixel Launcher features (2026-12-14):** shortcut icons, pin requests, shortcuts in search, work profile, private space,
   widget settings, themed icons and notification dots. The dot listener is a deliberate exception to "nothing in the
   background": it is off until the user grants notification access.
-- **A dot means new since you last opened the app (2026-12-27).** Android does not tell a launcher what was read inside an app,
-  and apps often leave read notifications in the tray. So opening the app clears its count and the tray is left alone. An app
-  opened from recents or a widget is not seen: that needs Usage access, a sensitive permission.
 - Undo after Remove, and layout backup to a file (2026-12-14). Android's own cloud backup stays off: widget ids do not survive a restore.
 - Left out on purpose: At a Glance and the Discover feed (tied to Google's apps), app suggestions, recents and gestures.
 
