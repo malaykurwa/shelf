@@ -45,6 +45,7 @@ Gradle runs on JDK 21. `control-shelf` sets `JAVA_HOME` to it when Homebrew's `o
 | Layout rules over every short action sequence | `app/src/test/.../LayoutExplorationTest.java`; see the `verify-shelf-layout` skill | `./gradlew testDebugUnitTest` |
 | Search ranking, calculator, settings catalog | `app/src/test/.../SearchLogicTest.java` (plain JUnit) | `./gradlew testDebugUnitTest` |
 | Widget picker model, widget sizes | `app/src/test/.../WidgetCatalogTest.java`, `WidgetSpansTest.java` (plain JUnit) | `./gradlew testDebugUnitTest` |
+| Notification counts and clearing | `app/src/test/.../DotServiceTest.java` (Robolectric) | `./gradlew testDebugUnitTest` |
 | UI flows | `app/src/androidTest/.../LauncherFlowsTest.java` | `./gradlew connectedDebugAndroidTest` |
 | Verification script | `.claude/skills/verify-shelf/scripts/test_uitree.py` | `python3 -m unittest discover -s .claude/skills/verify-shelf/scripts` |
 

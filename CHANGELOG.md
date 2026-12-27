@@ -4,6 +4,9 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added
+- Hold an app that shows a notification dot or count, then tap Clear notifications. It dismisses that app's notifications, so a count left over from something you already read in the app goes away.
+
 ## [0.5.4] - 2026-12-24
 
 ### Fixed

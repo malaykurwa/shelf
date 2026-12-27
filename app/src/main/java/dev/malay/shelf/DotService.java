@@ -11,6 +11,7 @@ import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
 import android.text.TextUtils;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -53,6 +54,32 @@ public class DotService extends NotificationListenerService {
     static void resync(Context c) {
         if (live != null) live.refresh(null);
         else if (granted(c)) requestRebind(new ComponentName(c, DotService.class));
+    }
+
+    /** Does this app's icon show a count that {@link #clear} can bring down? */
+    static boolean canClear(String pkg, long user) {
+        return count(new String[] {AppKey.pkg(pkg, user)}) > 0 && live != null && live.clearable(pkg, user).length > 0;
+    }
+
+    /** Dismiss an app's notifications, as swiping them all away in the tray does. Only when the user asks. */
+    static void clear(String pkg, long user) {
+        if (live == null) return;
+        for (String key : live.clearable(pkg, user)) live.cancelNotification(key);
+    }
+
+    /** Keys of the app's notifications that the tray lets the user dismiss. */
+    private String[] clearable(String pkg, long user) {
+        ArrayList<String> keys = new ArrayList<>();
+        try {
+            for (StatusBarNotification n : getActiveNotifications()) {
+                if (n.isClearable() && n.getPackageName().equals(pkg) && AppKey.serial(this, n.getUser()) == user) {
+                    keys.add(n.getKey());
+                }
+            }
+        } catch (SecurityException e) {
+            U.warn(e); // disconnecting
+        }
+        return keys.toArray(new String[0]);
     }
 
     static boolean granted(Context c) {

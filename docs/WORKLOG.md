@@ -16,6 +16,9 @@ words and gestures everywhere.
 - **Pixel Launcher features (2026-12-14):** shortcut icons, pin requests, shortcuts in search, work profile, private space,
   widget settings, themed icons and notification dots. The dot listener is a deliberate exception to "nothing in the
   background": it is off until the user grants notification access.
+- **Shelf never clears a count by itself (2026-12-27).** Some apps leave a notification in the tray after it was read. Clearing the
+  count when the app opens was tried and dropped: it also hid messages left unread, and Android does not tell a launcher which is
+  which. **Clear notifications** in the hold menu lets the user do it.
 - Undo after Remove, and layout backup to a file (2026-12-14). Android's own cloud backup stays off: widget ids do not survive a restore.
 - Left out on purpose: At a Glance and the Discover feed (tied to Google's apps), app suggestions, recents and gestures.
 

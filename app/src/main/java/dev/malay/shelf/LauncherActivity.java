@@ -1417,6 +1417,13 @@ public class LauncherActivity extends Activity {
         ArrayList<Runnable> rowActs = new ArrayList<>();
         ArrayList<android.graphics.drawable.Drawable> icons = new ArrayList<>();
         ArrayList<java.util.function.Consumer<Rect>> drags = new ArrayList<>();
+        // first, so it is in the same place whatever shortcuts the app has
+        if ((it.type == Item.APP || it.type == Item.SHORTCUT) && DotService.canClear(it.pkg, it.user)) {
+            labels.add("Clear notifications");
+            rowActs.add(() -> DotService.clear(it.pkg, it.user));
+            icons.add(null);
+            drags.add(null);
+        }
         String title;
         if (it.type == Item.WIDGET) {
             AppWidgetProviderInfo info = widgets.info(it.widgetId);
@@ -1512,7 +1519,7 @@ public class LauncherActivity extends Activity {
         if (it.type == Item.FOLDER) presentActionList(a, acts); // its name is right there under it
         else presentMenu(a, title, acts, labels.toArray(new String[0]), rowActs.toArray(new Runnable[0]),
                 icons.isEmpty() ? null : icons.toArray(new android.graphics.drawable.Drawable[0]));
-        // shortcut rows come first, so their drags line up with the rows
+        // every row before the last shortcut has a drag or null, so they line up with the rows
         for (int i = 0; i < drags.size(); i++) menu.setRowDrag(i, drags.get(i));
         return true;
     }
