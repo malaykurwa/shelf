@@ -253,7 +253,7 @@ final class WelcomeView extends FrameLayout {
         action(card, "Home app", "Shelf as your home screen, with app shortcuts and work apps.",
                 h.apps.isDefaultHome() ? null : "Set", h::requestDefaultHome);
         boolean dots = DotService.granted(h);
-        action(card, "Notification dots", "A dot on apps with something waiting.", dots ? null : "Allow",
+        action(card, "Notification dots", "A dot on apps with something new.", dots ? null : "Allow",
                 () -> h.startSafely(DotService.accessSettings(h)));
         LinearLayout row = row(card);
         row.addView(words("Search contacts", "People in the pull-down search. They stay on your phone."),

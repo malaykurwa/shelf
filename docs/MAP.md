@@ -346,10 +346,10 @@ Shows the last crash instead of looping.
 Uses: AppKey, U
 Used by: Backup, IconView, LauncherActivity, SettingsView, WelcomeView
 
-Notification counts per package.
+Notification counts per package: what arrived since the app was last opened.
 
-- **Keep:** Keeps counts only, never content. Recounts from the active list, leaving out the key just removed (the list can still hold it) and notifications with no title and text. LauncherActivity.onResume calls resync() to recount and to ask Android to rebind a dropped listener, because a missed callback otherwise leaves the count stale until the next one. report() feeds the dialog on a long press of Notification dots in Settings: counts and package names only.
-- **Also check:** Privacy promise in README.
+- **Keep:** Keeps counts and last-opened times only, never content. Every way Shelf opens an app must end in LauncherActivity.appOpened(), which calls opened(); a tray tap (REASON_CLICK) counts as opening too. The time is saved in the `opened` preferences only while the app has something in the tray. Compare post times, not keys: an app updates one notification for each new message. Never cancel a notification. Recounts from the active list, leaving out the key just removed (the list can still hold it) and notifications with no title and text. LauncherActivity.onResume calls resync() to recount and to ask Android to rebind a dropped listener, because a missed callback otherwise leaves the count stale until the next one. report() feeds the dialog on a long press of Notification dots in Settings: counts and package names only.
+- **Also check:** Privacy promise in README and docs/INSTALL.md; DotServiceTest.
 
 ### Th
 Uses: U

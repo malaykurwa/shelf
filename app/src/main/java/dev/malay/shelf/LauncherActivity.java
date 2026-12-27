@@ -941,15 +941,20 @@ public class LauncherActivity extends Activity {
 
     void launchApp(AppKey k, View from) {
         if (organizing()) return; // Organize mode: tapping must never open an app
-        if (apps.launch(k, bounds(from))) closeOverlays();
+        if (apps.launch(k, bounds(from))) appOpened(k.cn.getPackageName(), k.user);
         else Toast.makeText(this, "Can't open this app", Toast.LENGTH_SHORT).show();
     }
 
     /** Tap on an app or pinned shortcut. */
     private void open(Item it, View from) {
         if (it.type != Item.SHORTCUT) launchApp(it.key(), from);
-        else if (apps.startShortcut(it, bounds(from))) closeOverlays();
+        else if (apps.startShortcut(it, bounds(from))) appOpened(it.pkg, it.user);
         else Toast.makeText(this, "Can't open this shortcut", Toast.LENGTH_SHORT).show();
+    }
+
+    private void appOpened(String pkg, long user) {
+        DotService.opened(this, pkg, user);
+        closeOverlays();
     }
 
     private static Rect bounds(View from) {
@@ -1385,7 +1390,7 @@ public class LauncherActivity extends Activity {
     /** Run an app shortcut published by the app (e.g. "New incognito tab"). */
     void launchShortcut(android.content.pm.ShortcutInfo s) {
         if (apps.startShortcut(s)) {
-            closeOverlays();
+            appOpened(s.getPackage(), AppKey.serial(this, s.getUserHandle()));
         } else {
             Toast.makeText(this, "Can't open this shortcut", Toast.LENGTH_SHORT).show();
         }

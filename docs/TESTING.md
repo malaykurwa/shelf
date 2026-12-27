@@ -50,6 +50,7 @@ Pass = the **Expected** column happens and nothing crashes (no `AndroidRuntime` 
 | S12 | With a work profile: open the drawer, add a work app to home, drawer ⋮ > **Pause work apps** | Work icons have a briefcase; paused ones are grey and offer to turn work apps on; nothing is lost after a restart |
 | S13 | With private space: open the drawer > **Private**, then **Lock** and **Unlock private space** (with a screen lock) | Only private apps on that tab, none on **Apps**; their menu has App info and Uninstall only; the drawer reopens on **Apps** |
 | S14 | Settings > **Notification dots**, grant access, get a notification; then dismiss it | A dot on the icon (and its folder), gone after dismissing. With **Show notification count** ticked, the number instead |
+| S14b | With a dot on Messages, open Messages from its icon, read nothing, go Home. Then get another message | The dot goes although the notification is still in the tray. The new message brings it back, and a count shows only what is new |
 | S15 | Settings > **Themed icons**, then switch dark mode | Icons with a monochrome layer follow wallpaper colours in light and dark |
 | S16 | Hold a widget that has a setup screen > **Widget settings** | Its setup opens again; the widget stays where it was |
 | S17 | Settings > **Private space** (Android 16) | Android's private space setup opens, or its settings once set up |

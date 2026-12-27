@@ -48,7 +48,7 @@ Notification access is a "restricted setting" on Android 13 and newer for apps i
 
 Apps installed through a store, or by an installer that installs in a session, are usually not restricted, so you may not see any of this. If you do not see **⋮** in App info, you have not tried the switch yet (step 1), or your phone does not restrict the setting.
 
-Shelf stores only a count per app, never the title or text. Dots and counts are off until you do this.
+Shelf keeps only a count per app and when you last opened it, never the title or text. Dots and counts are off until you do this.
 
 ### Contacts search
 

@@ -5,6 +5,7 @@ import android.app.NotificationManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.service.notification.NotificationListenerService;
@@ -15,10 +16,15 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 
 /**
- * Notification dots. Android binds this only after the user grants notification access. It keeps
- * how many things each package has waiting, and nothing else: no titles, no text, nothing saved.
+ * Notification dots: what arrived for each app since the user last opened it. Android cannot say what
+ * was read inside an app, and many apps leave a notification in the tray after it was, so opening
+ * the app is what clears its count. The tray itself is never changed.
+ *
+ * <p>Android binds this only after the user grants notification access. It keeps a number per package
+ * and, while that package still has something in the tray, when it was last opened. No titles or text.
  */
 public class DotService extends NotificationListenerService {
     static final String COUNT_PREF = "notificationCount";
@@ -55,6 +61,18 @@ public class DotService extends NotificationListenerService {
         else if (granted(c)) requestRebind(new ComponentName(c, DotService.class));
     }
 
+    /** The user opened this app: what it has waiting now is no longer news. */
+    static void opened(Context c, String pkg, long user) {
+        if (!granted(c)) return;
+        openedPrefs(c).edit().putLong(AppKey.pkg(pkg, user), System.currentTimeMillis()).apply();
+        if (live != null) live.refresh(null);
+    }
+
+    /** When each app was last opened, by {@link AppKey#pkg}. Saved so a restart does not bring counts back. */
+    static SharedPreferences openedPrefs(Context c) {
+        return c.getSharedPreferences("opened", Context.MODE_PRIVATE);
+    }
+
     static boolean granted(Context c) {
         return c.getSystemService(NotificationManager.class)
                 .isNotificationListenerAccessGranted(new ComponentName(c, DotService.class));
@@ -89,9 +107,11 @@ public class DotService extends NotificationListenerService {
         refresh(null);
     }
 
-    @Override public void onNotificationRemoved(StatusBarNotification n) {
+    @Override public void onNotificationRemoved(StatusBarNotification n, RankingMap map, int reason) {
         removed++;
         noteEvent("removed");
+        // a tap in the tray opens the app as much as a tap on its icon does
+        if (reason == REASON_CLICK) opened(this, n.getPackageName(), AppKey.serial(this, n.getUser()));
         refresh(n.getKey());
     }
 
@@ -106,26 +126,42 @@ public class DotService extends NotificationListenerService {
     private void refresh(String gone) {
         Map<String, Integer> next = new HashMap<>();
         StringBuilder tally = new StringBuilder();
+        SharedPreferences opened = openedPrefs(this);
+        Set<String> inTray = new HashSet<>();
+        long now = System.currentTimeMillis();
         try {
             RankingMap map = getCurrentRanking();
             Ranking r = new Ranking();
             for (StatusBarNotification n : getActiveNotifications()) {
+                String pkg = n.getPackageName(), key = AppKey.pkg(pkg, AppKey.serial(this, n.getUser()));
+                inTray.add(key);
                 String why = skipReason(n, map, r, gone);
-                String pkg = n.getPackageName();
+                // an update carries a new post time, so a new message in an old notification counts;
+                // an opening in the future means the clock was set back
+                long at = opened.getLong(key, 0);
+                if (why == null && n.getPostTime() <= at && at <= now) why = "opened since";
                 if (why != null) {
                     tally.append("  ").append(pkg).append(": skipped, ").append(why).append('\n');
                     continue;
                 }
-                long user = AppKey.serial(this, n.getUser());
                 // an app may say one notification stands for several (unread messages)
                 int number = Math.max(1, n.getNotification().number);
                 tally.append("  ").append(pkg).append(": counted ").append(number).append('\n');
-                next.merge(AppKey.pkg(pkg, user), number, Integer::sum);
+                next.merge(key, number, Integer::sum);
             }
         } catch (SecurityException e) {
             U.warn(e);
             return; // disconnecting: onListenerDisconnected clears
         }
+        // nothing left in the tray for an app: anything new is posted later than its last opening
+        SharedPreferences.Editor forget = opened.edit();
+        boolean stale = false;
+        for (String key : opened.getAll().keySet()) {
+            if (inTray.contains(key)) continue;
+            forget.remove(key);
+            stale = true;
+        }
+        if (stale) forget.apply();
         lastTally = tally.toString();
         publish(next);
     }
