@@ -362,7 +362,7 @@ An empty provider whose URI is granted to apps that report counts, so that they 
 
 ### DotService
 Uses: AppKey, BadgeReceiver, HelloProvider, U
-Used by: BadgeReceiver, Backup, IconView, LauncherActivity, SettingsView, WelcomeView
+Used by: Backup, BadgeReceiver, IconView, LauncherActivity, SettingsView, WelcomeView
 
 Counts per package: what the app reports, or else its notifications in the tray.
 
@@ -380,7 +380,7 @@ Colour tokens, light and dark.
 
 ### U
 Uses: nothing
-Used by: AppDrawer, Apps, CrashScreen, DotService, FolderPopup, GlassMenu, IconView, LauncherActivity, LetterStrip, PageDots, PagedView, PinActivity, PinInbox, Search, SettingsView, SpotlightView, Store, SwipeUpLayout, Th, UndoBar, WelcomeView, WidgetPicker, WidgetResizeFrame, Widgets
+Used by: AppDrawer, Apps, CrashScreen, DotService, FolderPopup, GlassMenu, HelloProvider, IconView, LauncherActivity, LetterStrip, PageDots, PagedView, PinActivity, PinInbox, Search, SettingsView, SpotlightView, Store, SwipeUpLayout, Th, UndoBar, WelcomeView, WidgetPicker, WidgetResizeFrame, Widgets
 
 dp and logging.
 
