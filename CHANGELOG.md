@@ -4,8 +4,11 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Fixed
+- Apps that keep their own unread count, such as Google Messages, now show that number. It goes down when you read something in the app and stays when you leave it unread. Other apps still show how many notifications they have in the tray. The app may need a restart to notice.
+
 ### Added
-- Hold an app that shows a notification dot or count, then tap Clear notifications. It dismisses that app's notifications, so a count left over from something you already read in the app goes away.
+- Hold an app that shows a notification dot or count, then tap Clear notifications. It dismisses that app's notifications, so a count left over from something you already read in the app goes away. For an app with its own count, the number stays away until the app reports again.
 
 ## [0.5.4] - 2026-12-24
 

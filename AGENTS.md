@@ -61,7 +61,7 @@ Gradle runs on JDK 21. `control-shelf` sets `JAVA_HOME` to it when Homebrew's `o
 - `FolderPopup` is the folder card. `GlassMenu` is the long-press menu.
 - `SpotlightView` is the pull-down search. `Search` holds its result model and the source behind each scope. `Match`, `Calc`, `Picks` and `SettingsCatalog` are pure and unit-tested in `SearchLogicTest`.
 - `Apps` loads installed apps, icons and categories from every profile; `AppKey` (component and profile) is how an app is identified everywhere. Private space apps are never saved in the layout.
-- `PinActivity` answers pin requests and writes them to `PinInbox`, so only the home screen writes the layout. `DotService` is the notification dot listener.
+- `PinActivity` answers pin requests and writes them to `PinInbox`, so only the home screen writes the layout. `DotService` is the notification dot listener; `BadgeReceiver` takes the counts apps report themselves and `HelloProvider` lets those apps see Shelf.
 - `FolderNames` names a new folder from the apps' shared category.
 - `WidgetPicker` is the widget picker sheet. `WidgetCatalog` is its pure model (grouping, order, search) and `WidgetSpans` turns provider sizes into cells and size choices; both are plain JUnit tested. `WidgetHostView` is a placed widget (it owns the long press that lifts it).
 - `Th` holds the light and dark colour tokens.

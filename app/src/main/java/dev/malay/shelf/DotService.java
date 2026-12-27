@@ -5,6 +5,8 @@ import android.app.NotificationManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.service.notification.NotificationListenerService;
@@ -15,17 +17,30 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
- * Notification dots. Android binds this only after the user grants notification access. It keeps
+ * Notification dots. An app that reports its own unread count ({@link BadgeReceiver}) shows that; any
+ * other shows how many notifications it has in the tray. Android binds this only after the user grants notification access. It keeps
  * how many things each package has waiting, and nothing else: no titles, no text, nothing saved.
  */
 public class DotService extends NotificationListenerService {
     static final String COUNT_PREF = "notificationCount";
+    /** What apps send, from the ShortcutBadger library that most of them use or copy. */
+    static final List<String> REPORT_ACTIONS = List.of("android.intent.action.BADGE_COUNT_UPDATE",
+            "me.leolin.shortcutbadger.BADGE_COUNT_UPDATE");
 
     /** Waiting notifications by {@link AppKey#pkg}. Touched on the main thread only. */
     private static Map<String, Integer> waiting = new HashMap<>();
+    /** The same from the tray alone. */
+    private static Map<String, Integer> tray = new HashMap<>();
+    /** What apps said about themselves; not saved, since a report missed while away would leave it wrong. */
+    private static final Map<String, Integer> reported = new HashMap<>();
+    private final BadgeReceiver reports = new BadgeReceiver();
+    private boolean listening;
+    private final Set<String> greeted = new HashSet<>();
     static Runnable onChange;
     /** The bound listener, or null while Android has not (or no longer) bound it. */
     private static DotService live;
@@ -58,13 +73,19 @@ public class DotService extends NotificationListenerService {
 
     /** Does this app's icon show a count that {@link #clear} can bring down? */
     static boolean canClear(String pkg, long user) {
-        return count(new String[] {AppKey.pkg(pkg, user)}) > 0 && live != null && live.clearable(pkg, user).length > 0;
+        String key = AppKey.pkg(pkg, user);
+        return count(new String[] {key}) > 0 && live != null
+                && (reported.containsKey(key) || live.clearable(pkg, user).length > 0);
     }
 
-    /** Dismiss an app's notifications, as swiping them all away in the tray does. Only when the user asks. */
+    /**
+     * Dismiss an app's notifications, as swiping them all away in the tray does, and forget its own
+     * count until it reports again. Only when the user asks.
+     */
     static void clear(String pkg, long user) {
         if (live == null) return;
         for (String key : live.clearable(pkg, user)) live.cancelNotification(key);
+        if (reported.remove(AppKey.pkg(pkg, user)) != null) publish(tray);
     }
 
     /** Keys of the app's notifications that the tray lets the user dismiss. */
@@ -82,6 +103,24 @@ public class DotService extends NotificationListenerService {
         return keys.toArray(new String[0]);
     }
 
+    /**
+     * An app says how much it has unread. Android does not tell who sent this, so a wrong number is
+     * possible; it can change nothing but that number. Apps in another profile are not heard.
+     */
+    static void reported(Context c, Intent i) {
+        String pkg = i.getStringExtra("badge_count_package_name");
+        int n = i.getIntExtra("badge_count", -1);
+        if (live == null || pkg == null || n < 0) return;
+        try {
+            c.getPackageManager().getPackageInfo(pkg, 0);
+        } catch (PackageManager.NameNotFoundException e) {
+            return;
+        }
+        noteEvent("count from an app");
+        reported.put(AppKey.pkg(pkg, 0), n);
+        publish(tray);
+    }
+
     static boolean granted(Context c) {
         return c.getSystemService(NotificationManager.class)
                 .isNotificationListenerAccessGranted(new ComponentName(c, DotService.class));
@@ -96,11 +135,21 @@ public class DotService extends NotificationListenerService {
     @Override public void onListenerConnected() {
         live = this;
         connectedAt = System.currentTimeMillis();
+        if (!listening) {
+            IntentFilter f = new IntentFilter();
+            for (String action : REPORT_ACTIONS) f.addAction(action);
+            registerReceiver(reports, f, Context.RECEIVER_EXPORTED);
+            listening = true;
+            new Thread(() -> HelloProvider.greetAll(getApplicationContext())).start();
+        }
         refresh(null);
     }
 
     @Override public void onListenerDisconnected() {
         if (live == this) live = null;
+        if (listening) unregisterReceiver(reports);
+        listening = false;
+        reported.clear();
         publish(new HashMap<>());
         // Android sends nothing more until asked; only requestRebind is allowed here. Not when the
         // user turned access off, or it would ask forever.
@@ -112,6 +161,14 @@ public class DotService extends NotificationListenerService {
 
     @Override public void onNotificationPosted(StatusBarNotification n) {
         posted++;
+        // an app installed since; greeted once, as every later post finds it here
+        if (greeted.add(n.getPackageName())) {
+            try {
+                HelloProvider.greet(this, getPackageManager().getPackageInfo(n.getPackageName(), PackageManager.GET_PERMISSIONS));
+            } catch (PackageManager.NameNotFoundException e) {
+                U.warn(e); // another profile's app
+            }
+        }
         noteEvent("posted");
         refresh(null);
     }
@@ -185,11 +242,18 @@ public class DotService extends NotificationListenerService {
                 .append(", rebinds asked ").append(rebinds).append('\n');
         b.append("Last event: ").append(lastEvent);
         if (lastEventAt > 0) b.append(" at ").append(t.format(lastEventAt));
-        b.append("\n\nCounted now:\n").append(lastTally.isEmpty() ? "  nothing\n" : lastTally);
+        b.append("\n\nCounts apps report themselves:\n").append(reported.isEmpty() ? "  none\n" : "");
+        for (Map.Entry<String, Integer> e : reported.entrySet()) {
+            b.append("  ").append(e.getKey()).append(": ").append(e.getValue()).append('\n');
+        }
+        b.append("\nIn the tray now:\n").append(lastTally.isEmpty() ? "  nothing\n" : lastTally);
         return b.toString();
     }
 
-    private static void publish(Map<String, Integer> next) {
+    private static void publish(Map<String, Integer> fromTray) {
+        tray = fromTray;
+        Map<String, Integer> next = new HashMap<>(fromTray);
+        next.putAll(reported); // the app knows what was read; the tray does not
         if (next.equals(waiting)) return;
         waiting = next;
         if (onChange != null) onChange.run();

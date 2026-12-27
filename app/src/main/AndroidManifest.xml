@@ -53,6 +53,24 @@
             </intent-filter>
         </activity>
 
+        <!-- Apps report their own unread count here. Any app may, so it can only change a number. -->
+        <receiver
+            android:name=".BadgeReceiver"
+            android:exported="true"
+            tools:ignore="ExportedReceiver">
+            <intent-filter>
+                <action android:name="android.intent.action.BADGE_COUNT_UPDATE" />
+                <action android:name="me.leolin.shortcutbadger.BADGE_COUNT_UPDATE" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Leads to nothing: see HelloProvider. -->
+        <provider
+            android:name=".HelloProvider"
+            android:authorities="dev.malay.shelf.hello"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
         <!-- Notification dots. Only Android can bind it, and only after the user grants access. -->
         <service
             android:name=".DotService"

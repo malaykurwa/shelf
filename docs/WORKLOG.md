@@ -18,7 +18,9 @@ words and gestures everywhere.
   background": it is off until the user grants notification access.
 - **Shelf never clears a count by itself (2026-12-27).** Some apps leave a notification in the tray after it was read. Clearing the
   count when the app opens was tried and dropped: it also hid messages left unread, and Android does not tell a launcher which is
-  which. **Clear notifications** in the hold menu lets the user do it.
+  which. An app that reports its own unread count (Google Messages does) knows, so its number wins over the tray, but Android hides
+  Shelf from apps that do not name it: HelloProvider makes it visible to those that ask for a badge permission. For the rest,
+  **Clear notifications** in the hold menu lets the user do it.
 - Undo after Remove, and layout backup to a file (2026-12-14). Android's own cloud backup stays off: widget ids do not survive a restore.
 - Left out on purpose: At a Glance and the Discover feed (tied to Google's apps), app suggestions, recents and gestures.
 

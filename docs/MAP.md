@@ -342,13 +342,31 @@ Shows the last crash instead of looping.
 - **Keep:** Must not depend on app state.
 - **Also check:** Nothing else.
 
+### BadgeReceiver
+Uses: DotService
+Used by: DotService
+
+An app reporting its own unread count (`BADGE_COUNT_UPDATE`).
+
+- **Keep:** In the manifest so apps can find it, and registered by DotService while connected, because most reports name no package and Android delivers those only to a running receiver. Any app can send one, so it may change nothing but a number.
+- **Also check:** DotServiceTest.
+
+### HelloProvider
+Uses: U
+Used by: DotService
+
+An empty provider whose URI is granted to apps that report counts, so that they can see Shelf at all (package visibility).
+
+- **Keep:** Never return data, never export it, and greet only apps that ask for a badge permission. Grants end when the phone restarts, so DotService greets again when it connects.
+- **Also check:** DotService, BadgeReceiver.
+
 ### DotService
-Uses: AppKey, U
-Used by: Backup, IconView, LauncherActivity, SettingsView, WelcomeView
+Uses: AppKey, BadgeReceiver, HelloProvider, U
+Used by: BadgeReceiver, Backup, IconView, LauncherActivity, SettingsView, WelcomeView
 
-Notification counts per package.
+Counts per package: what the app reports, or else its notifications in the tray.
 
-- **Keep:** Keeps counts only, never content. Recounts from the active list, leaving out the key just removed (the list can still hold it) and notifications with no title and text. LauncherActivity.onResume calls resync() to recount and to ask Android to rebind a dropped listener, because a missed callback otherwise leaves the count stale until the next one. report() feeds the dialog on a long press of Notification dots in Settings: counts and package names only. clear() dismisses one app's notifications and runs only from Clear notifications in the hold menu: never clear or hide a count by itself, because Android does not say what was read.
+- **Keep:** Keeps counts only, never content. A reported count wins, 0 included, and is forgotten when the listener drops, since a missed report would leave it wrong. Recounts from the active list, leaving out the key just removed (the list can still hold it) and notifications with no title and text. LauncherActivity.onResume calls resync() to recount and to ask Android to rebind a dropped listener, because a missed callback otherwise leaves the count stale until the next one. report() feeds the dialog on a long press of Notification dots in Settings: counts and package names only. clear() dismisses one app's notifications and runs only from Clear notifications in the hold menu: never clear or hide a count by itself, because Android does not say what was read.
 - **Also check:** Privacy promise in README; DotServiceTest.
 
 ### Th

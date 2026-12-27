@@ -51,6 +51,7 @@ Pass = the **Expected** column happens and nothing crashes (no `AndroidRuntime` 
 | S13 | With private space: open the drawer > **Private**, then **Lock** and **Unlock private space** (with a screen lock) | Only private apps on that tab, none on **Apps**; their menu has App info and Uninstall only; the drawer reopens on **Apps** |
 | S14 | Settings > **Notification dots**, grant access, get a notification; then dismiss it | A dot on the icon (and its folder), gone after dismissing. With **Show notification count** ticked, the number instead |
 | S14b | With a dot on Messages, hold its icon > **Clear notifications**. Also hold an app without a dot | The dot and Messages' notifications in the tray go; other apps keep theirs. The app without a dot does not offer it |
+| S14c | Get two texts in Google Messages, open it, read neither, go Home; then read one conversation and go Home | The count stays while they are unread and drops by what you read |
 | S15 | Settings > **Themed icons**, then switch dark mode | Icons with a monochrome layer follow wallpaper colours in light and dark |
 | S16 | Hold a widget that has a setup screen > **Widget settings** | Its setup opens again; the widget stays where it was |
 | S17 | Settings > **Private space** (Android 16) | Android's private space setup opens, or its settings once set up |
