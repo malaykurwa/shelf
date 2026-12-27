@@ -7,6 +7,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Bundle;
+import android.os.Parcelable;
 import android.provider.Settings;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
@@ -24,13 +25,19 @@ import java.util.Set;
  * the app is what clears its count. The tray itself is never changed.
  *
  * <p>Android binds this only after the user grants notification access. It keeps a number per package
- * and, while that package still has something in the tray, when it was last opened. No titles or text.
+ * and, while that package still has something in the tray, when it was last opened. No titles or text: a hash in
+ * memory tells whether an update says something new.
  */
 public class DotService extends NotificationListenerService {
     static final String COUNT_PREF = "notificationCount";
 
     /** Waiting notifications by {@link AppKey#pkg}. Touched on the main thread only. */
     private static Map<String, Integer> waiting = new HashMap<>();
+    /** What is in the tray now, by notification key: when it said something new. Never saved. */
+    private Map<String, News> news = new HashMap<>();
+
+    /** What a notification says, as a hash only, and when it began to say that. */
+    private record News(int says, long at) {}
     static Runnable onChange;
     /** The bound listener, or null while Android has not (or no longer) bound it. */
     private static DotService live;
@@ -128,6 +135,7 @@ public class DotService extends NotificationListenerService {
         StringBuilder tally = new StringBuilder();
         SharedPreferences opened = openedPrefs(this);
         Set<String> inTray = new HashSet<>();
+        Map<String, News> nextNews = new HashMap<>();
         long now = System.currentTimeMillis();
         try {
             RankingMap map = getCurrentRanking();
@@ -136,10 +144,15 @@ public class DotService extends NotificationListenerService {
                 String pkg = n.getPackageName(), key = AppKey.pkg(pkg, AppKey.serial(this, n.getUser()));
                 inTray.add(key);
                 String why = skipReason(n, map, r, gone);
-                // an update carries a new post time, so a new message in an old notification counts;
+                // an update carries a new post time, so a new message in an old notification counts,
+                // but many apps post the same thing again when they open, and that is not news
+                News had = news.get(n.getKey());
+                int says = says(n.getNotification());
+                News is = had != null && had.says == says ? had : new News(says, n.getPostTime());
+                nextNews.put(n.getKey(), is);
                 // an opening in the future means the clock was set back
                 long at = opened.getLong(key, 0);
-                if (why == null && n.getPostTime() <= at && at <= now) why = "opened since";
+                if (why == null && is.at <= at && at <= now) why = "opened since";
                 if (why != null) {
                     tally.append("  ").append(pkg).append(": skipped, ").append(why).append('\n');
                     continue;
@@ -153,6 +166,7 @@ public class DotService extends NotificationListenerService {
             U.warn(e);
             return; // disconnecting: onListenerDisconnected clears
         }
+        news = nextNews;
         // nothing left in the tray for an app: anything new is posted later than its last opening
         SharedPreferences.Editor forget = opened.edit();
         boolean stale = false;
@@ -164,6 +178,17 @@ public class DotService extends NotificationListenerService {
         if (stale) forget.apply();
         lastTally = tally.toString();
         publish(next);
+    }
+
+    private static int says(Notification n) {
+        Bundle x = n.extras;
+        Parcelable[] messages = x.getParcelableArray(Notification.EXTRA_MESSAGES, Parcelable.class);
+        // a chat can repeat its last words, so its newest message also counts by time
+        long last = messages != null && messages.length > 0 && messages[messages.length - 1] instanceof Bundle
+                ? ((Bundle) messages[messages.length - 1]).getLong("time") : 0;
+        return Arrays.deepToString(new Object[] {n.number, x.getCharSequence(Notification.EXTRA_TITLE),
+                x.getCharSequence(Notification.EXTRA_TEXT), x.getCharSequence(Notification.EXTRA_BIG_TEXT),
+                x.getCharSequenceArray(Notification.EXTRA_TEXT_LINES), last}).hashCode();
     }
 
     /** Why this notification adds nothing to a count, or null when it counts. */

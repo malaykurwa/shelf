@@ -47,10 +47,19 @@ public class DotServiceTest {
     }
 
     /** The app posts (or updates) a notification {@code ago} ms before now. */
-    private StatusBarNotification post(String pkg, int id, long ago) {
-        Notification n = new Notification.Builder(c, "ch").setContentTitle("t").setContentText("x").build();
+    private StatusBarNotification post(String pkg, int id, long ago) { return post(pkg, id, ago, "text " + id); }
+
+    private StatusBarNotification post(String pkg, int id, long ago, String text) {
+        return post(pkg, id, ago, new Notification.Builder(c, "ch").setContentTitle("t").setContentText(text).build());
+    }
+
+    private StatusBarNotification post(String pkg, int id, long ago, Notification n) {
         StatusBarNotification sbn = new StatusBarNotification(pkg, pkg, id, null, 10000, 1, 0, n,
                 Process.myUserHandle(), now - ago);
+        // like Android, a second post under one key replaces the first
+        for (StatusBarNotification old : s.getActiveNotifications()) {
+            if (old.getKey().equals(sbn.getKey())) s.cancelNotification(old.getKey());
+        }
         shadowOf(s).addActiveNotification(sbn);
         s.onNotificationPosted(sbn);
         return sbn;
@@ -81,8 +90,34 @@ public class DotServiceTest {
         assertEquals("only the new one", 1, count(CHAT));
         post(MAIL, 1, 5000);
         DotService.opened(c, MAIL, 0);
-        post(MAIL, 1, -1000);
-        assertTrue("a new message in the same notification counts", count(MAIL) > 0);
+        post(MAIL, 1, -1000, "another message");
+        assertEquals("a new message in the same notification counts", 1, count(MAIL));
+    }
+
+    /** Messages does this on every opening with its "Enable Google Play services" warning. */
+    @Test
+    public void postingTheSameThingAgainIsNotNews() {
+        post(CHAT, 1, 5000);
+        DotService.opened(c, CHAT, 0);
+        post(CHAT, 1, -1000);
+        assertEquals(0, count(CHAT));
+        post(CHAT, 1, -2000);
+        assertEquals("nor a third time", 0, count(CHAT));
+        post(CHAT, 1, -3000, "something else");
+        assertEquals(1, count(CHAT));
+    }
+
+    /** A conversation can repeat its last words: the time of the message tells them apart. */
+    @Test
+    public void theSameWordsInANewMessageCount() {
+        Notification.MessagingStyle one = new Notification.MessagingStyle(new android.app.Person.Builder().setName("me").build());
+        one.addMessage("hi", 1000, (android.app.Person) null);
+        post(CHAT, 1, 5000, new Notification.Builder(c, "ch").setStyle(one).setContentTitle("t").setContentText("hi").build());
+        DotService.opened(c, CHAT, 0);
+        Notification.MessagingStyle two = new Notification.MessagingStyle(new android.app.Person.Builder().setName("me").build());
+        two.addMessage("hi", 2000, (android.app.Person) null);
+        post(CHAT, 1, -1000, new Notification.Builder(c, "ch").setStyle(two).setContentTitle("t").setContentText("hi").build());
+        assertEquals(1, count(CHAT));
     }
 
     @Test
