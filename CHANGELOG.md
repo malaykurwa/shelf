@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [0.5.5] - 2026-12-27
+
 ### Fixed
 - Apps that keep their own unread count, such as Google Messages, now show that number. It goes down when you read something in the app and stays when you leave it unread. Other apps still show how many notifications they have in the tray. The app may need a restart to notice.
 
